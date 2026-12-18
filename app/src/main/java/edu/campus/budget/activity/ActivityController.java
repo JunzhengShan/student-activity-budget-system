@@ -2,20 +2,111 @@ package edu.campus.budget.activity;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.validation.BindingResult;
+import edu.campus.budget.budget.BudgetReviewService;
+import edu.campus.budget.notification.NotificationService;
 
 @Controller
 public class ActivityController {
 
     private final ActivityService activityService;
+    private final BudgetReviewService budgetReviews;
+    private final NotificationService notifications;
 
-    public ActivityController(ActivityService activityService) {
+    public ActivityController(ActivityService activityService, BudgetReviewService budgetReviews, NotificationService notifications) {
         this.activityService = activityService;
+        this.budgetReviews = budgetReviews;
+        this.notifications = notifications;
     }
 
     @GetMapping("/")
-    public String home(Model model) {
-        model.addAttribute("activityNames", activityService.listNames());
+    public String home(Model model, Principal principal) {
+        model.addAttribute("activityNames", activityService.listNames(principal.getName()));
+        model.addAttribute("username", principal.getName());
+        model.addAttribute("owner", activityService.isOwner(principal.getName()));
+        model.addAttribute("reviewer", budgetReviews.isReviewer(principal.getName()));
+        model.addAttribute("unreadCount", notifications.unreadCount(principal.getName()));
         return "index";
+    }
+
+    @GetMapping("/activities")
+    public String list(@RequestParam(required=false) String keyword, Principal principal, Model model) {
+        model.addAttribute("activities", activityService.list(principal.getName(), keyword));
+        model.addAttribute("keyword", keyword);
+        model.addAttribute("owner", activityService.isOwner(principal.getName()));
+        model.addAttribute("reviewer", budgetReviews.isReviewer(principal.getName()));
+        return "activities/list";
+    }
+
+    @GetMapping("/activities/{id}")
+    public String detail(@PathVariable long id, Principal principal, Model model) {
+        model.addAttribute("activity", activityService.detail(principal.getName(), id));
+        model.addAttribute("owner", activityService.isOwner(principal.getName()));
+        model.addAttribute("canEdit", activityService.canEdit(principal.getName(), id));
+        return "activities/detail";
+    }
+
+    @GetMapping("/activities/new")
+    public String createForm(Principal principal, Model model) {
+        activityService.requireOwner(principal.getName());
+        ActivityForm form = new ActivityForm();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
+        form.setStartTime(now);
+        form.setEndTime(now);
+        model.addAttribute("activityForm", form);
+        model.addAttribute("types", activityService.types());
+        return "activities/form";
+    }
+
+    @PostMapping("/activities")
+    public String create(@ModelAttribute ActivityForm activityForm, BindingResult errors, Principal principal, Model model) {
+        activityService.requireOwner(principal.getName());
+        activityService.validate(activityForm, errors);
+        if (errors.hasErrors()) {
+            model.addAttribute("types", activityService.types());
+            return "activities/form";
+        }
+        activityService.create(principal.getName(), activityForm);
+        return "redirect:/activities?created";
+    }
+
+    @GetMapping("/activities/{id}/edit")
+    public String editForm(@PathVariable long id, Principal principal, Model model) {
+        activityService.requireOwner(principal.getName());
+        ActivityView a = activityService.detail(principal.getName(), id);
+        if (!activityService.canEdit(principal.getName(), id))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "该活动当前不可编辑");
+        ActivityForm f = new ActivityForm();
+        f.setName(a.name()); f.setTypeId(a.typeId()); f.setStartTime(a.startTime()); f.setEndTime(a.endTime());
+        f.setLocation(a.location()); f.setExpectedPeople(a.expectedPeople()); f.setDescription(a.description());
+        f.setVersion(a.version());
+        model.addAttribute("activityForm", f);
+        model.addAttribute("types", activityService.types());
+        model.addAttribute("activityId", id);
+        return "activities/form";
+    }
+
+    @PostMapping("/activities/{id}")
+    public String update(@PathVariable long id, @ModelAttribute ActivityForm activityForm, BindingResult errors,
+                         Principal principal, Model model) {
+        activityService.requireOwner(principal.getName());
+        activityService.detail(principal.getName(), id);
+        activityService.validate(activityForm, errors);
+        if (activityForm.getVersion() == null) errors.reject("missingVersion", "缺少版本信息，请返回刷新");
+        if (errors.hasErrors()) {
+            model.addAttribute("activityId", id);
+            model.addAttribute("types", activityService.types());
+            return "activities/form";
+        }
+        activityService.update(principal.getName(), id, activityForm);
+        return "redirect:/activities/" + id + "?updated";
     }
 }

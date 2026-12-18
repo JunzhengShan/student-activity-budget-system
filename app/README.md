@@ -36,7 +36,53 @@ $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $dbPassword).Password
 .\mvnw.cmd spring-boot:run
 ```
 
-打开 [本地首页](http://localhost:8080/)，应看到数据库中的「校园摄影展」。MySQL 账号和密码从环境变量读取。
+打开 [本地首页](http://localhost:8080/) 后会跳转登录页。MySQL 账号和密码从环境变量读取；以下账号初始化完成后，登录可看到本组织的活动。
+
+## 初始化本地测试负责人账号
+
+此操作只用于本地开发。确认已在空数据库执行 schema.sql、seed.sql，且组织 1 为摄影协会。下面在 **同一 PowerShell 窗口**中、在 app 目录设置 MySQL 连接环境变量，再执行：
+
+```powershell
+$env:BOOTSTRAP_OWNER_USERNAME = 'owner_demo'
+$env:BOOTSTRAP_OWNER_ORGANIZATION_ID = '1'
+$demoPassword = Read-Host '设置负责人测试密码（至少8位）' -AsSecureString
+$env:BOOTSTRAP_OWNER_PASSWORD = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--spring.profiles.active=bootstrap --server.address=127.0.0.1'
+```
+
+等应用显示 Started 后按 Ctrl+C 停止，然后在当前窗口清除初始化用的环境变量，再正常启动：
+
+```powershell
+Remove-Item Env:BOOTSTRAP_OWNER_USERNAME, Env:BOOTSTRAP_OWNER_ORGANIZATION_ID, Env:BOOTSTRAP_OWNER_PASSWORD
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--server.address=127.0.0.1'
+```
+
+使用 owner_demo 和自行设置的测试密码登录。账号仅创建一次；同名账号存在时初始化会失败，不会重置密码。正常启动不启用 bootstrap；其他成员分别初始化自己的测试账号。请勿提交密码、将初始化环境变量写进仓库，或在共享／生产环境使用此开发流程。
+
+当前已实现登录、退出、活动登记和查询，以及预算草稿、提交和审核。负责人可在活动详情中创建草稿、添加或修改分类明细；提交后锁定预算并向对应审核人员发送消息。审核人员可以通过、退回或驳回，处理结果记录在预算历史并通知申请人。消息中心可查看站内消息并标记已读。提交前必须补全活动信息，并为该组织配置至少一名启用的审核人员。
+
+用户、角色、组织及审核范围的管理页面尚未实现。活动和预算的查询按负责人所属组织或审核范围过滤。负责人可在预算准备状态编辑活动，待审及后续状态不得编辑。活动类型须先有启用的基础数据。结算与预算预警消息由相关业务模块后续接入。
+
+## 初始化本地测试审核人员
+
+此操作仅用于本地开发，数据库需已完成初始化，组织 1 为摄影协会。先停止当前运行的应用并保留 MySQL 连接环境变量。在 app 目录执行：
+
+```powershell
+$env:BOOTSTRAP_REVIEWER_USERNAME = 'reviewer_demo'
+$env:BOOTSTRAP_REVIEWER_ORGANIZATION_ID = '1'
+$reviewPassword = Read-Host '设置审核人员测试密码（至少8位）' -AsSecureString
+$env:BOOTSTRAP_REVIEWER_PASSWORD = [System.Net.NetworkCredential]::new('', $reviewPassword).Password
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--spring.profiles.active=bootstrap-reviewer --server.address=127.0.0.1'
+```
+
+初始化将创建新审核人员并给其分配组织 1 的审核范围，不修改已有账号。同名账号已存在时会失败，不会重置密码。确认启动后终端没有 ERROR，按 Ctrl+C 停止程序，清除环境变量并正常启动：
+
+```powershell
+Remove-Item Env:BOOTSTRAP_REVIEWER_USERNAME, Env:BOOTSTRAP_REVIEWER_ORGANIZATION_ID, Env:BOOTSTRAP_REVIEWER_PASSWORD
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--server.address=127.0.0.1'
+```
+
+使用 owner_demo 提交预算后，退出登录，使用 reviewer_demo 审核。退回和驳回必须填写意见；退回后负责人可创建新草稿，系统保留旧版并复制明细。初始化环境变量中的密码不要写入项目文件或提交到 GitHub；此流程不能用于共享或生产环境。
 
 ## 使用已配置的 3307 项目实例
 

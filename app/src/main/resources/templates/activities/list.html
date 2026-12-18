@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>活动管理</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1>活动管理</h1>
+<p class="page-intro" th:text="${owner and reviewer ? '登记本组织活动，查看授权范围内的活动及预算进度。' : owner ? '登记本组织活动，查看预算申请及当前进度。' : reviewer ? '查看授权组织的活动及预算进度。' : '查看当前账号可访问的活动。'}"></p>
+<p class="alert" th:if="${param.created}">活动登记成功。</p>
+<div class="activity-toolbar">
+ <form method="get" th:action="@{/activities}" class="search-form">
+  <label class="visually-hidden" for="activity-search">活动名称</label>
+  <input id="activity-search" name="keyword" th:value="${keyword}" maxlength="150" placeholder="输入活动名称搜索">
+  <button class="action-secondary" type="submit">查询</button>
+  <a class="action action-subtle" th:if="${keyword != null and !#strings.isEmpty(keyword)}" th:href="@{/activities}">清除</a>
+ </form>
+ <a th:if="${owner}" class="action action-primary" th:href="@{/activities/new}"><span aria-hidden="true">＋</span> 登记活动</a>
+</div>
+<div class="empty-card" th:if="${#lists.isEmpty(activities)}"><strong>没有找到活动</strong><p th:text="${keyword != null and !#strings.isEmpty(#strings.trim(keyword)) ? '未找到符合条件的活动，请调整搜索条件。' : owner ? '当前没有可查看的活动，可登记本组织活动。' : reviewer ? '授权范围内暂无可查看的活动。' : '当前账号暂无可查看的活动。'}"></p></div>
+<table th:unless="${#lists.isEmpty(activities)}">
+  <thead><tr><th>活动名称</th><th>所属组织</th><th>类型</th><th>开始时间</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody><tr th:each="a : ${activities}">
+    <td th:text="${a.name}"></td><td th:text="${a.organizationName}"></td>
+    <td th:text="${a.typeName != null ? a.typeName : '未填写'}"></td>
+    <td th:text="${a.startTime != null ? #temporals.format(a.startTime, 'yyyy-MM-dd HH:mm') : '未填写'}"></td>
+    <td><span class="status" th:classappend="${'status-' + a.status}" th:text="${@statusLabels.label(a.status)}"></span></td>
+    <td><a class="action action-small action-subtle" th:href="@{/activities/{id}(id=${a.id})}">查看详情 <span aria-hidden="true">→</span></a></td>
+  </tr></tbody>
+</table>
+</main></div></body></html>

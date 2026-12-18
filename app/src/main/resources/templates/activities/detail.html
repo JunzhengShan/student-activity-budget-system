@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>活动详情</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1>活动详情</h1>
+<div class="page-actions"><a class="action action-secondary" th:href="@{/activities}"><span aria-hidden="true">←</span> 返回活动列表</a><a class="action action-primary" th:href="@{/activities/{id}/budgets(id=${activity.id})}">查看活动预算 <span aria-hidden="true">→</span></a><a th:if="${canEdit}" class="action action-secondary" th:href="@{/activities/{id}/edit(id=${activity.id})}">编辑活动</a></div>
+<p class="alert" th:if="${param.updated}">活动信息已更新。</p>
+<dl>
+<dt>名称</dt><dd th:text="${activity.name}"></dd>
+<dt>组织</dt><dd th:text="${activity.organizationName}"></dd>
+<dt>类型</dt><dd th:text="${activity.typeName != null ? activity.typeName : '未填写'}"></dd>
+<dt>开始时间</dt><dd th:text="${activity.startTime != null ? #temporals.format(activity.startTime, 'yyyy-MM-dd HH:mm') : '未填写'}"></dd>
+<dt>结束时间</dt><dd th:text="${activity.endTime != null ? #temporals.format(activity.endTime, 'yyyy-MM-dd HH:mm') : '未填写'}"></dd>
+<dt>地点</dt><dd th:text="${activity.location != null ? activity.location : '未填写'}"></dd>
+<dt>预计人数</dt><dd th:text="${activity.expectedPeople != null ? activity.expectedPeople : '未填写'}"></dd>
+<dt>说明</dt><dd th:text="${activity.description != null ? activity.description : '未填写'}"></dd>
+<dt>状态</dt><dd class="status" th:classappend="${'status-' + activity.status}" th:text="${@statusLabels.label(activity.status)}"></dd>
+</dl>
+<p class="notice" th:if="${owner and !canEdit}">当前活动不在可编辑范围内，或其状态不允许编辑。</p>
+</main></div></body></html>

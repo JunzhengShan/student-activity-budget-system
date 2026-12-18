@@ -1,0 +1,54 @@
+package edu.campus.budget.security;
+
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Explicit, one-time local development setup. Disabled unless profile bootstrap is selected.
+ * It never changes an existing account and does not ship a preset password.
+ */
+@Component
+@Profile("bootstrap")
+public class BootstrapOwner implements ApplicationRunner {
+    private final JdbcTemplate jdbc;
+    private final PasswordEncoder encoder;
+    private final Environment env;
+
+    public BootstrapOwner(JdbcTemplate jdbc, PasswordEncoder encoder, Environment env) {
+        this.jdbc = jdbc;
+        this.encoder = encoder;
+        this.env = env;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        String username = env.getProperty("BOOTSTRAP_OWNER_USERNAME", "").trim();
+        String password = env.getProperty("BOOTSTRAP_OWNER_PASSWORD", "");
+        String organizationId = env.getProperty("BOOTSTRAP_OWNER_ORGANIZATION_ID", "");
+        if (!username.matches("[A-Za-z0-9_.-]{3,40}") || password.length() < 8
+                || !organizationId.matches("[1-9][0-9]{0,17}")) {
+            throw new IllegalStateException("初始化账号需要合法用户名、至少8位密码和组织编号");
+        }
+        Long orgId = Long.valueOf(organizationId);
+        Integer organizations = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM organization WHERE id = ? AND enabled = TRUE", Integer.class, orgId);
+        Integer roles = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_role WHERE code = 'OWNER'", Integer.class);
+        if (organizations == null || organizations != 1 || roles == null || roles != 1) {
+            throw new IllegalStateException("初始化前必须存在启用的组织和负责人角色");
+        }
+        jdbc.update("INSERT INTO sys_user(username,password_hash,real_name,organization_id) VALUES (?,?,?,?)",
+                username, encoder.encode(password), username, orgId);
+        jdbc.update("""
+            INSERT INTO sys_user_role(user_id,role_id)
+            SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON r.code='OWNER' WHERE u.username=?
+            """, username);
+    }
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>活动信息</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1 th:text="${activityId != null ? '编辑活动' : '登记活动'}"></h1>
+<p class="page-intro">填写活动基本信息，带 * 的项目为必填项。</p>
+<p><a class="action action-secondary" th:href="@{/activities}"><span aria-hidden="true">←</span> 返回活动列表</a></p>
+<form method="post" th:object="${activityForm}" th:action="${activityId != null} ? @{/activities/{id}(id=${activityId})} : @{/activities}">
+  <p th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}" role="alert"></p>
+  <input th:if="${activityId != null}" type="hidden" th:field="*{version}">
+  <p><label>活动名称 * <input th:field="*{name}" maxlength="150" placeholder="例如：校园摄影展" required></label>
+     <span th:errors="*{name}"></span></p>
+  <p><label>活动类型 * <select th:field="*{typeId}" required>
+     <option value="">请选择</option><option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}"></option>
+     </select></label><span th:errors="*{typeId}"></span></p>
+  <fieldset>
+    <legend>开始时间 *</legend>
+    <label>日期 <input type="date" id="startDate" required></label>
+    <label>小时 <select id="startHour" required></select></label>
+    <label>分钟 <select id="startMinute" required></select></label>
+    <input type="hidden" th:field="*{startTime}">
+    <span th:errors="*{startTime}" role="alert"></span>
+  </fieldset>
+  <fieldset>
+    <legend>结束时间 *</legend>
+    <label>日期 <input type="date" id="endDate" required></label>
+    <label>小时 <select id="endHour" required></select></label>
+    <label>分钟 <select id="endMinute" required></select></label>
+    <input type="hidden" th:field="*{endTime}">
+    <span th:errors="*{endTime}" role="alert"></span>
+  </fieldset>
+  <p><label>地点 * <input th:field="*{location}" maxlength="200" placeholder="例如：大学生活动中心" required></label><span th:errors="*{location}"></span></p>
+  <p><label>预计人数 * <input type="number" th:field="*{expectedPeople}" min="0" required></label>
+     <span th:errors="*{expectedPeople}"></span></p>
+  <p><label>活动说明 <textarea th:field="*{description}" maxlength="10000"></textarea></label>
+     <span th:errors="*{description}"></span></p>
+  <button type="submit" class="action-primary">保存活动</button>
+</form>
+<noscript>日期和时间选择需要启用 JavaScript。</noscript>
+<script>
+  function setupDateTime(prefix) {
+    const hidden = document.getElementById(prefix + 'Time');
+    const date = document.getElementById(prefix + 'Date');
+    const hour = document.getElementById(prefix + 'Hour');
+    const minute = document.getElementById(prefix + 'Minute');
+    const pad = n => String(n).padStart(2, '0');
+    function addOptions(select, count) {
+      const blank = new Option('请选择', '');
+      select.add(blank);
+      for (let n = 0; n < count; n++) select.add(new Option(pad(n), pad(n)));
+    }
+    addOptions(hour, 24);
+    addOptions(minute, 60);
+    const existing = hidden.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
+    if (existing) {
+      date.value = existing[1];
+      hour.value = existing[2];
+      minute.value = existing[3];
+    }
+    function sync() {
+      hidden.value = date.value && hour.value && minute.value
+        ? date.value + 'T' + hour.value + ':' + minute.value : '';
+    }
+    [date, hour, minute].forEach(input => input.addEventListener('change', sync));
+    sync();
+  }
+  setupDateTime('start');
+  setupDateTime('end');
+</script>
+</main></div></body></html>

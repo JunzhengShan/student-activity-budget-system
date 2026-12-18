@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
+<aside th:fragment="sidebar" class="sidebar">
+  <a class="brand" th:href="@{/}"><span class="brand-mark">经</span><span>活动经费管理<small>学生组织 · 预算执行</small></span></a>
+  <div class="nav-label">工作空间</div>
+  <nav aria-label="主导航">
+    <a th:href="@{/}" th:classappend="${currentPath == '/' ? 'active' : ''}" th:attr="aria-current=${currentPath == '/' ? 'page' : null}"><span class="nav-icon">01</span>工作台</a>
+    <a th:href="@{/activities}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'page' : null}"><span class="nav-icon">02</span>活动管理</a>
+    <a th:href="@{/notifications}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'page' : null}"><span class="nav-icon">03</span>消息中心</a>
+    <a th:if="${showReviewNav}" th:href="@{/reviews/budgets}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'page' : null}"><span class="nav-icon">04</span>预算审核</a>
+  </nav>
+  <div class="sidebar-note">组织活动经费<br><strong>清晰记录每一笔</strong></div>
+</aside>
+</body></html>

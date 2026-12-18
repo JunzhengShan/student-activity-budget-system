@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>预算详情</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<div class="page-kicker">MANAGEMENT / 经费管理</div><h1>预算详情</h1>
+<p><a class="action action-secondary" th:href="@{/activities/{a}/budgets(a=${activity.id})}"><span aria-hidden="true">←</span> 返回预算列表</a></p>
+<p class="alert" th:if="${param.submitted}">预算已提交，等待审核。</p>
+<p class="alert" th:if="${param.saved}">预算草稿已保存。</p>
+<p class="alert alert-error" th:if="${formError}" th:text="${formError}" role="alert"></p>
+<div class="budget-summary">
+  <div><span class="summary-label">活动名称</span><strong th:text="${activity.name}"></strong><small>预算版本 <span th:text="${budget.version_no}"></span></small></div>
+  <div><span class="summary-label">申请状态</span><span class="status" th:classappend="${'status-' + budget.status}" th:text="${@statusLabels.label(budget.status)}"></span></div>
+  <div class="summary-total"><span class="summary-label">本次申请总额</span><strong>¥ <span th:text="${budget.total_amount}"></span></strong><small>已保存预算明细之和</small></div>
+</div>
+<section class="budget-card progress-card" aria-labelledby="budget-progress-heading">
+ <div class="section-heading"><div><h2 id="budget-progress-heading">本轮申请进度</h2><p>每次重新提交都会保留之前的申请与审核记录。</p></div>
+ <span th:unless="${latestVersion}" class="history-tag">历史版本</span></div>
+ <ol class="budget-progress" aria-label="本轮预算审批进度">
+  <li th:classappend="${budget.status == 'DRAFT' ? 'current' : 'completed'}"><span class="step-number">1</span><div><strong>编制预算</strong><small th:text="${budget.status == 'DRAFT' ? '正在编制' : '已提交'}"></small></div></li>
+  <li th:classappend="${budget.status == 'DRAFT' ? 'upcoming' : budget.status == 'PENDING' ? 'current' : 'completed'}"><span class="step-number">2</span><div><strong>预算审核</strong><small th:text="${budget.status == 'DRAFT' ? '等待提交' : budget.status == 'PENDING' ? '等待审核' : '已处理'}"></small></div></li>
+  <li th:classappend="${budget.status == 'DRAFT' or budget.status == 'PENDING' ? 'upcoming' : budget.status == 'APPROVED' ? 'success' : 'attention'}"><span class="step-number">3</span><div><strong>审核结果</strong><small th:text="${budget.status == 'DRAFT' or budget.status == 'PENDING' ? '尚未产生' : @statusLabels.label(budget.status)}"></small></div></li>
+ </ol>
+ <div class="flow-guidance" th:if="${budget.status == 'DRAFT' and canEdit}"><strong>下一步：</strong>填写预算明细和申请说明，确认无误后提交审批。</div>
+ <div class="flow-guidance" th:if="${budget.status == 'DRAFT' and !canEdit}"><strong>预算草稿：</strong>当前账号仅可查看，由所属组织负责人编制。</div>
+ <div class="flow-guidance" th:if="${budget.status == 'PENDING' and canReview}"><strong>待你审核：</strong>请核对申请说明和明细后，选择审核结果。</div>
+ <div class="flow-guidance" th:if="${budget.status == 'PENDING' and !canReview}"><strong>等待审核：</strong>本轮预算已锁定，审核人员处理后会通知申请人。</div>
+ <div class="flow-guidance flow-success" th:if="${budget.status == 'APPROVED'}"><strong>审核已通过：</strong>本轮预算已锁定，作为活动经费执行的依据。</div>
+ <div class="flow-guidance flow-attention" th:if="${budget.status == 'RETURNED'}"><strong>本轮已退回：</strong>可查看下方审核意见。
+  <span th:if="${canEdit and latestVersion}">创建新草稿后，系统会复制本轮明细，修改后可重新提交。</span>
+  <span th:unless="${latestVersion}">这是历史版本，请返回预算列表查看最新版本。</span>
+ </div>
+ <div class="flow-guidance flow-attention" th:if="${budget.status == 'REJECTED'}"><strong>本轮已驳回：</strong>请查看下方审核原因。
+  <span th:if="${canEdit and latestVersion}">如需再次申请，可创建新草稿；驳回后的新草稿不复制原明细。</span>
+  <span th:unless="${latestVersion}">这是历史版本，请返回预算列表查看最新版本。</span>
+ </div>
+ <form th:if="${canEdit and latestVersion and (budget.status == 'RETURNED' or budget.status == 'REJECTED')}" method="post" th:action="@{/activities/{id}/budgets/draft(id=${activity.id})}">
+  <button class="action action-primary" type="submit">创建新预算草稿</button>
+ </form>
+</section>
+<section class="budget-card" th:if="${canReview and budget.status == 'PENDING'}">
+ <div class="section-heading"><div><h2>审核前核对</h2><p>请核对活动信息、申请说明和下方明细后再选择审核结果。</p></div></div>
+ <dl class="review-facts"><dt>所属组织</dt><dd th:text="${activity.organizationName}"></dd>
+ <dt>活动时间</dt><dd><span th:text="${activity.startTime != null ? #temporals.format(activity.startTime,'yyyy-MM-dd HH:mm') : '未填写'}"></span> 至 <span th:text="${activity.endTime != null ? #temporals.format(activity.endTime,'yyyy-MM-dd HH:mm') : '未填写'}"></span></dd>
+ <dt>活动地点</dt><dd th:text="${activity.location != null ? activity.location : '未填写'}"></dd>
+ <dt>预计人数</dt><dd th:text="${activity.expectedPeople != null ? activity.expectedPeople : '未填写'}"></dd></dl>
+ <a class="action action-small action-subtle" th:href="@{/activities/{id}(id=${activity.id})}">查看活动详情 →</a>
+</section>
+<section th:if="${budget.review_result != null}" class="budget-card">
+ <h2>审核记录</h2><p>结果：<span th:text="${@statusLabels.label(budget.review_result)}"></span>；审核人：<span th:text="${budget.reviewer_name}"></span>；时间：<span th:text="${budget.reviewed_at}"></span></p>
+ <p>审核意见：<span th:text="${budget.review_opinion != null and !#strings.isEmpty(budget.review_opinion) ? budget.review_opinion : '无'}"></span></p>
+</section>
+<section class="budget-card budget-items">
+ <div class="section-heading"><div><h2>预算明细</h2><p>查看各项用途、数量与金额。</p></div><span class="section-count" th:text="${#lists.size(items) + ' 项'}"></span></div>
+ <p class="empty-note" th:if="${#lists.isEmpty(items)}" th:text="${canEdit and budget.status == 'DRAFT' ? '暂无预算明细，可在下方填写。' : '暂无预算明细。'}"></p>
+ <div class="table-scroll" th:unless="${#lists.isEmpty(items)}"><table><thead><tr><th>类别</th><th>用途</th><th>数量</th><th>单价（元）</th><th>金额（元）</th><th>操作</th></tr></thead>
+ <tbody><tr th:each="i : ${items}">
+ <td th:text="${i.category_name}"></td><td th:text="${i.purpose}"></td><td th:text="${@statusLabels.quantity(i.quantity)}"></td><td th:text="${i.unit_price}"></td><td class="amount" th:text="${i.amount}"></td>
+ <td><details th:if="${canEdit and budget.status == 'DRAFT'}" th:attr="open=${editItemId != null and editItemId == i.id ? 'open' : null}"><summary class="action action-small action-subtle">修改明细</summary>
+ <form method="post" th:action="@{/activities/{a}/budgets/{b}/items/{i}/update(a=${activity.id},b=${budget.id},i=${i.id})}">
+ <p class="alert alert-error" th:if="${editItemId != null and editItemId == i.id}" th:text="${editError}" role="alert"></p>
+ <label>类别 <select name="categoryId" required><option value="">请选择</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == (editItemId != null and editItemId == i.id ? editForm.categoryId : i.category_id)}"></option></select></label>
+ <label>用途 <input name="purpose" th:value="${editItemId != null and editItemId == i.id ? editForm.purpose : i.purpose}" maxlength="500" required></label>
+ <label>数量 <input name="quantity" th:value="${editItemId != null and editItemId == i.id ? editForm.quantity : i.quantity}" type="number" min="1" step="1" required></label>
+ <label>单价（元） <input name="unitPrice" th:value="${editItemId != null and editItemId == i.id ? editForm.unitPrice : i.unit_price}" type="number" min="0" step="0.01" required></label>
+ <button class="action-primary action-small" type="submit">保存修改</button></form></details>
+ <form th:if="${canEdit and budget.status == 'DRAFT'}" method="post" th:action="@{/activities/{a}/budgets/{b}/items/{i}/delete(a=${activity.id},b=${budget.id},i=${i.id})}" onsubmit="return confirm('确定删除这条预算明细吗？');"><button class="action-danger action-small" type="submit">删除</button></form></td>
+ </tr></tbody></table></div>
+</section>
+<section class="budget-card budget-editor" th:if="${canEdit and budget.status == 'DRAFT'}">
+ <form id="budget-form" method="post" th:object="${itemForm}" th:action="@{/activities/{a}/budgets/{b}/save(a=${activity.id},b=${budget.id})}">
+ <div class="section-heading"><div><h2>填写预算明细</h2><p>填写完整的一条明细后，可添加明细或直接保存草稿。</p></div></div>
+ <div class="budget-fields">
+  <label>类别<select th:field="*{categoryId}"><option value="">请选择</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label>
+  <label>用途<input th:field="*{purpose}" maxlength="500" placeholder="例如：奖品"></label>
+  <label>数量<input th:field="*{quantity}" type="number" min="1" step="1" inputmode="numeric" placeholder="整数"></label>
+  <label>单价（元）<input th:field="*{unitPrice}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+ </div>
+ <div class="preview-row"><span>本项金额预览</span><strong id="amount-preview" aria-live="polite">—</strong><small>最终金额以保存结果为准</small></div>
+ <button class="action-secondary" type="submit" th:formaction="@{/activities/{a}/budgets/{b}/items(a=${activity.id},b=${budget.id})}"><span aria-hidden="true">＋</span> 添加明细</button>
+ <div class="section-divider"></div><div class="section-heading"><div><h2>申请说明</h2><p>说明预算用途，便于审核人员了解活动安排。</p></div></div>
+ <label class="description-field">申请说明<textarea name="description" maxlength="10000" placeholder="请填写申请说明" th:text="${draftDescription != null ? draftDescription : budget.description}"></textarea></label>
+ <div class="budget-actions"><button class="action-secondary" type="submit">保存草稿</button>
+ <button class="action-primary" type="submit" th:formaction="@{/activities/{a}/budgets/{b}/submit(a=${activity.id},b=${budget.id})}" onclick="return confirm('提交后本轮预算将锁定，确定提交吗？');">提交审批</button></div>
+ </form>
+</section>
+<section class="budget-card" th:unless="${canEdit and budget.status == 'DRAFT'}"><h2>申请说明</h2><p th:text="${budget.description != null and !#strings.isEmpty(budget.description) ? budget.description : '暂无说明'}"></p><p class="muted">预算已锁定或当前账号没有编辑权限。</p></section>
+<section id="review" class="budget-card" th:if="${canReview and budget.status == 'PENDING'}">
+<div class="section-heading"><div><h2>审核预算</h2><p>核对活动和预算明细后，选择审核结果。</p></div></div>
+<p class="alert alert-error" th:if="${reviewError}" th:text="${reviewError}" role="alert"></p>
+<form id="review-form" method="post" th:action="@{/reviews/activities/{a}/budgets/{b}(a=${activity.id},b=${budget.id})}">
+<label class="description-field">审核意见<textarea name="opinion" maxlength="10000" placeholder="退回或驳回时请说明原因" th:text="${reviewOpinion}"></textarea></label><p class="muted">退回或驳回时必须填写意见；通过时可选填。</p>
+<button class="action-primary" type="submit" name="result" value="APPROVED">通过</button>
+<button class="action-secondary" type="submit" name="result" value="RETURNED">退回修改</button>
+<button class="action-danger" type="submit" name="result" value="REJECTED">驳回</button></form></section>
+<script th:if="${canReview and budget.status == 'PENDING'}">
+document.getElementById('review-form').addEventListener('submit', function(event) {
+ const action=event.submitter && event.submitter.value;
+ const opinion=this.elements.opinion;
+ if ((action==='RETURNED' || action==='REJECTED') && !opinion.value.trim()) {
+   event.preventDefault(); opinion.setCustomValidity('退回或驳回时请填写审核意见。'); opinion.reportValidity(); opinion.setCustomValidity(''); opinion.focus(); return;
+ }
+ const labels={APPROVED:'通过', RETURNED:'退回修改', REJECTED:'驳回'};
+ if (!window.confirm('确定'+(labels[action]||'提交')+'这份预算吗？')) event.preventDefault();
+});
+</script>
+<script th:if="${canEdit and budget.status == 'DRAFT'}">
+(() => {
+ const q=document.getElementById('quantity'), p=document.getElementById('unitPrice'), output=document.getElementById('amount-preview');
+ function preview() {
+   const quantity=q.value.trim(), price=p.value.trim();
+   if (!/^[1-9]\d*$/.test(quantity) || !/^\d+(\.\d{1,2})?$/.test(price)) { output.textContent='—'; return; }
+   const cents=BigInt(price.split('.')[0])*100n+BigInt((price.split('.')[1]||'').padEnd(2,'0'));
+   const amount=BigInt(quantity)*cents;
+   output.textContent='¥ '+(amount/100n).toString()+'.'+(amount%100n).toString().padStart(2,'0');
+ }
+ q.addEventListener('input',preview); p.addEventListener('input',preview); preview();
+})();
+</script>
+</main></div></body></html>

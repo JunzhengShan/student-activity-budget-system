@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>活动预算</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1>活动预算</h1>
+<p>活动：<span th:text="${activity.name}"></span></p>
+<p><a class="action action-secondary" th:href="@{/activities/{id}(id=${activity.id})}"><span aria-hidden="true">←</span> 返回活动详情</a></p>
+<form th:if="${canEdit}" method="post" th:action="@{/activities/{id}/budgets/draft(id=${activity.id})}">
+  <button class="action-primary" type="submit"><span aria-hidden="true">＋</span> 新建或继续编制预算草稿</button>
+  <span class="muted">退回后的新草稿将复制上一版明细；已驳回则重新填写。</span>
+</form>
+<p th:if="${#lists.isEmpty(history)}">暂无预算申请。</p>
+<table th:unless="${#lists.isEmpty(history)}">
+<thead><tr><th>版本</th><th>状态</th><th>总额（元）</th><th>审批结果</th><th>操作</th></tr></thead>
+<tbody><tr th:each="b : ${history}">
+<td th:text="${b.version_no}"></td><td><span class="status" th:classappend="${'status-' + b.status}" th:text="${@statusLabels.label(b.status)}"></span></td><td th:text="${b.total_amount}"></td>
+<td th:text="${@statusLabels.label(b.review_result)}"></td>
+<td><a class="action action-small action-subtle" th:href="@{/activities/{a}/budgets/{b}(a=${activity.id},b=${b.id})}">查看预算 <span aria-hidden="true">→</span></a></td>
+</tr></tbody></table>
+</main></div></body></html>

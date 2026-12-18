@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>消息中心</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1>消息中心</h1>
+<p><a class="action action-secondary" th:href="@{/}"><span aria-hidden="true">←</span> 返回首页</a></p>
+<p th:if="${#lists.isEmpty(notifications)}">暂无消息。</p>
+<table th:unless="${#lists.isEmpty(notifications)}">
+<thead><tr><th>时间</th><th>内容</th><th>状态</th><th>操作</th></tr></thead>
+<tbody><tr th:each="n : ${notifications}">
+<td th:text="${n.created_at}"></td><td th:text="${n.content}"></td>
+<td th:text="${n.is_read} ? '已读' : '未读'"></td>
+<td>
+<a class="action action-small action-subtle" th:if="${n.activity_id != null}" th:href="@{/activities/{a}(a=${n.activity_id})}">查看关联活动</a>
+<form th:unless="${n.is_read}" method="post" th:action="@{/notifications/{id}/read(id=${n.id})}">
+<button class="action-secondary action-small" type="submit">标为已读</button></form>
+</td></tr></tbody></table></main></div></body></html>

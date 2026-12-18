@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>待审核预算</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<h1>待审核预算</h1>
+<p class="page-intro">处理授权范围内的预算申请。退回或驳回时请填写原因。</p>
+<p><a class="action action-secondary" th:href="@{/}"><span aria-hidden="true">←</span> 返回首页</a></p>
+<p class="alert" th:if="${param.reviewed}">审核处理完成。</p>
+<div class="empty-card" th:if="${#lists.isEmpty(budgets)}"><strong>暂无待审预算</strong><p>当前没有授权范围内需要处理的申请。</p></div>
+<table th:unless="${#lists.isEmpty(budgets)}">
+<thead><tr><th>组织</th><th>活动</th><th>版本</th><th>申请金额（元）</th><th>提交时间</th><th>操作</th></tr></thead>
+<tbody><tr th:each="b : ${budgets}">
+<td th:text="${b.organization_name}"></td><td th:text="${b.activity_name}"></td>
+<td th:text="${b.version_no}"></td><td th:text="${b.total_amount}"></td><td th:text="${b.submitted_at}"></td>
+<td><a class="action action-small action-subtle" th:href="@{/activities/{a}/budgets/{b}(a=${b.activity_id},b=${b.budget_id})}">查看并审核 <span aria-hidden="true">→</span></a></td>
+</tr></tbody></table></main></div></body></html>
