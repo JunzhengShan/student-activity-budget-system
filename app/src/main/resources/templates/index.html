@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>活动经费管理系统</title>
+</head>
+<body>
+  <h1>活动经费管理系统</h1>
+  <h2>活动列表</h2>
+  <p th:if="${#lists.isEmpty(activityNames)}">暂无活动。</p>
+  <ul th:unless="${#lists.isEmpty(activityNames)}">
+    <li th:each="name : ${activityNames}" th:text="${name}"></li>
+  </ul>
+</body>
+</html>
