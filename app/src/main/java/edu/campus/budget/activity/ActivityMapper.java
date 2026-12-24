@@ -102,7 +102,8 @@ public interface ActivityMapper {
     int create(@Param("username") String username, @Param("form") ActivityForm form);
 
     @Update("""
-        UPDATE activity SET type_id=#{form.typeId},name=#{form.name},start_time=#{form.startTime},
+        UPDATE activity SET owner_id=COALESCE(owner_id,(SELECT id FROM sys_user WHERE username=#{username})),
+          type_id=#{form.typeId},name=#{form.name},start_time=#{form.startTime},
           end_time=#{form.endTime},location=#{form.location},expected_people=#{form.expectedPeople},
           description=#{form.description},version=version+1
         WHERE id=#{id} AND status='BUDGET_PREPARATION' AND version=#{form.version}

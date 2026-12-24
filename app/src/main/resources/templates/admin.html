@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>系统管理 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body><div class="app-shell">
+<aside th:replace="~{fragments/shell :: sidebar}"></aside>
+<main class="main">
+  <h1>账号与基础数据</h1>
+  <p class="alert" th:if="${param.saved}">已保存。</p>
+  <p class="alert alert-error" th:if="${problem}" th:text="${problem}"></p>
+  <section class="admin-section">
+    <h2>用户管理</h2>
+    <details><summary>＋ 新建账号</summary><div th:replace="~{::account(null)}"></div></details>
+    <details th:each="u : ${users}">
+       <summary><span th:text="${u.real_name+' · '+u.username}"></span>　
+         <span class="status" th:text="${u.role_name}"></span>
+         <span class="muted" th:text="${u.org_name}"></span>
+         <span th:unless="${u.enabled}" class="status status-REJECTED">已停用</span>
+       </summary>
+       <p th:if="${u.id == self}" class="muted">当前账号</p>
+       <div th:unless="${u.id == self}"><div th:replace="~{::account(${u})}"></div></div>
+    </details>
+  </section>
+  <h2 id="dictionary">组织与类别</h2>
+  <div class="admin-grid">
+    <div th:replace="~{::dictionary('organization','学生组织',${organization})}"></div>
+    <div th:replace="~{::dictionary('activity_type','活动类型',${activity_type})}"></div>
+    <div th:replace="~{::dictionary('expense_category','支出类别',${expense_category})}"></div>
+  </div>
+</main></div>
+<th:block th:if="${false}">
+<form th:fragment="account(user)" method="post" th:action="@{/admin/users}" autocomplete="off">
+  <input type="hidden" name="id" th:if="${user != null}" th:value="${user.id}">
+  <div class="admin-fields">
+    <label>账号<input required name="username" maxlength="40" th:readonly="${user!=null}" th:value="${user?.username}"></label>
+    <label>姓名<input required name="realName" maxlength="80" th:value="${user?.real_name}"></label>
+    <label>密码<input type="password" name="password" autocomplete="new-password" minlength="10" th:required="${user==null}" th:placeholder="${user==null?'至少 10 位':'留空保持原密码'}"></label>
+    <label>角色<select name="role" required>
+      <option value="OWNER" th:selected="${user?.code=='OWNER'}">学生组织负责人</option>
+      <option value="REVIEWER" th:selected="${user?.code=='REVIEWER'}">经费审核人员</option>
+      <option value="ADMIN" th:selected="${user?.code=='ADMIN'}">系统管理员</option>
+    </select></label>
+    <label data-owner>所属组织<select name="organizationId"><option value="">请选择组织</option>
+      <option th:each="org : ${organization}" th:value="${org.id}" th:text="${org.name}" th:selected="${org.id==user?.organization_id}" th:disabled="${!org.enabled}"></option>
+    </select></label>
+  </div>
+  <fieldset data-reviewer><legend>审核范围</legend><div class="choices">
+     <label th:each="org : ${organization}" th:if="${org.enabled}"><input type="checkbox" name="scope" th:value="${org.id}" th:checked="${user!=null and user.scopes.contains(org.id)}"><span th:text="${org.name}"></span></label>
+  </div></fieldset>
+  <div class="choices"><label><input type="checkbox" name="enabled" value="true" th:checked="${user==null or user.enabled}">启用账号</label><button type="submit">保存账号</button></div>
+</form>
+<section th:fragment="dictionary(key,label,rows)" class="card">
+  <h2 th:text="${label}"></h2>
+  <form th:each="item : ${rows}" method="post" th:action="@{/admin/dictionary/{key}(key=${key})}">
+    <input type="hidden" name="id" th:value="${item.id}">
+    <input name="name" aria-label="名称" maxlength="100" required th:value="${item.name}">
+    <label><input type="checkbox" name="enabled" value="true" th:checked="${item.enabled}">启用</label>
+    <button class="action-small action-secondary">保存</button>
+  </form>
+  <form method="post" th:action="@{/admin/dictionary/{key}(key=${key})}">
+    <input name="name" aria-label="新增名称" required maxlength="100" th:placeholder="${'新'+label+'名称'}"><button>新增</button>
+  </form>
+</section>
+</th:block>
+<script>
+for(const role of document.querySelectorAll('select[name=role]')){
+  function update(){
+    role.form.querySelector('[data-owner]').style.display=role.value==='OWNER'?'grid':'none';
+    role.form.querySelector('[data-reviewer]').hidden=role.value!=='REVIEWER';
+  }
+  role.addEventListener('change',update);
+  update();
+}
+</script>
+</body></html>

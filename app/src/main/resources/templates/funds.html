@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf" th:content="${_csrf.token}">
+  <meta name="csrf-header" th:content="${_csrf.headerName}">
+  <title>经费执行 - 活动经费管理</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/funds/funds.css">
+  <script defer src="/funds/funds.js"></script>
+</head>
+<body><div class="app-shell">
+  <aside th:replace="~{fragments/shell :: sidebar}"></aside>
+  <main class="main funds">
+    <header>
+      <h1 id="current">经费执行</h1>
+      <div class="row"><a href="/notifications">消息中心</a><button class="icon" id="refresh" title="刷新数据" aria-label="刷新数据"></button></div>
+    </header>
+    <nav id="nav" aria-label="经费导航"></nav>
+    <div class="title" id="title"></div>
+    <div id="content" aria-live="polite">正在读取活动…</div>
+    <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </main>
+</div></body>
+</html>

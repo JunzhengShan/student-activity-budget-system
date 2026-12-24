@@ -1,9 +1,8 @@
 <!doctype html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"><title>活动信息</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
-<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main"><div class="page-kicker">MANAGEMENT / 经费管理</div>
+<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
 <h1 th:text="${activityId != null ? '编辑活动' : '登记活动'}"></h1>
-<p class="page-intro">填写活动基本信息，带 * 的项目为必填项。</p>
 <p><a class="action action-secondary" th:href="@{/activities}"><span aria-hidden="true">←</span> 返回活动列表</a></p>
 <form method="post" th:object="${activityForm}" th:action="${activityId != null} ? @{/activities/{id}(id=${activityId})} : @{/activities}">
   <p th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}" role="alert"></p>

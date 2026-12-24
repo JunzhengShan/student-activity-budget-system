@@ -100,7 +100,7 @@ class BudgetWorkflowIntegrationTest {
         mvc.perform(get("/activities/1/budgets").with(user("alice").roles("OWNER"))).andExpect(status().isOk());
         mvc.perform(get("/activities/1/budgets/"+id).with(user("alice").roles("OWNER"))).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("本轮申请进度")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("填写预算明细和申请说明")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("填写预算明细")));
         mvc.perform(get("/activities/1/budgets").with(user("bob").roles("OWNER"))).andExpect(status().isNotFound());
         jdbc.update("DELETE FROM review_scope");
         assertThrows(ResponseStatusException.class, () -> service.submit("alice",1,id,"reason"));
@@ -173,8 +173,8 @@ class BudgetWorkflowIntegrationTest {
     void reviewerMayReturnAndApproveNewVersionWithoutLosingHistory() throws Exception {
         long first = service.createDraft("alice",1);
         mvc.perform(get("/activities/1/budgets/"+first).with(user("reviewer").roles("REVIEWER")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("当前账号仅可查看")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("暂无预算明细，可在下方填写"))));
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("暂无预算明细")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("填写预算明细"))));
         service.addItem("alice",1,first,form("1","5"));
         service.submit("alice",1,first,"first submission");
         mvc.perform(get("/activities/1/budgets/"+first).with(user("reviewer").roles("REVIEWER")))
@@ -208,7 +208,7 @@ class BudgetWorkflowIntegrationTest {
         assertEquals("BUDGET_PREPARATION", jdbc.queryForObject("SELECT status FROM activity WHERE id=1",String.class));
         mvc.perform(get("/activities/1/budgets/"+first).with(user("alice").roles("OWNER")))
                 .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("创建新预算草稿")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("系统会复制本轮明细")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("needs adjustment")));
         assertThrows(ResponseStatusException.class, () -> reviews.review("reviewer",1,first,"APPROVED",""));
         long second = service.createDraft("alice",1);
         assertNotEquals(first,second);

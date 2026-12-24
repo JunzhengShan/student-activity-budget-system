@@ -1,13 +1,16 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
 <aside th:fragment="sidebar" class="sidebar">
-  <a class="brand" th:href="@{/}"><span class="brand-mark">经</span><span>活动经费管理<small>学生组织 · 预算执行</small></span></a>
-  <div class="nav-label">工作空间</div>
+  <a class="brand" th:href="@{/}"><span class="brand-mark">经</span><span>活动经费管理</span></a>
   <nav aria-label="主导航">
     <a th:href="@{/}" th:classappend="${currentPath == '/' ? 'active' : ''}" th:attr="aria-current=${currentPath == '/' ? 'page' : null}"><span class="nav-icon">01</span>工作台</a>
-    <a th:href="@{/activities}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'page' : null}"><span class="nav-icon">02</span>活动管理</a>
+    <a th:if="${showFundsNav}" th:href="@{/activities}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'page' : null}"><span class="nav-icon">02</span>活动管理</a>
     <a th:href="@{/notifications}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'page' : null}"><span class="nav-icon">03</span>消息中心</a>
     <a th:if="${showReviewNav}" th:href="@{/reviews/budgets}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'page' : null}"><span class="nav-icon">04</span>预算审核</a>
+    <a th:if="${showFundsNav}" th:href="@{/funds}" th:classappend="${currentPath == '/funds' ? 'active' : ''}"><span class="nav-icon" th:text="${showReviewNav ? '05' : '04'}"></span>经费执行</a>
+    <a th:if="${showAdminNav}" th:href="@{/admin}" th:classappend="${currentPath == '/admin' ? 'active' : ''}"><span class="nav-icon">管理</span>系统管理</a>
   </nav>
-  <div class="sidebar-note">组织活动经费<br><strong>清晰记录每一笔</strong></div>
+  <div class="sidebar-note"><span>当前账号</span><br><strong th:text="${sessionName}"></strong>
+    <form method="post" th:action="@{/logout}"><button class="action-small action-secondary" type="submit">退出登录</button></form>
+  </div>
 </aside>
 </body></html>

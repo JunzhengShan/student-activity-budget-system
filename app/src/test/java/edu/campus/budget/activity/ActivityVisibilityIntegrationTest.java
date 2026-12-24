@@ -86,6 +86,7 @@ class ActivityVisibilityIntegrationTest {
         assertEquals(0, mapper.canEdit("alice", 2));
         assertEquals(1, mapper.canEdit("alice", 1));
         assertEquals(1, mapper.update("alice", 1, form));
+        assertEquals(1L,jdbc.queryForObject("SELECT owner_id FROM activity WHERE id=1", Long.class));
         assertEquals(0, mapper.update("alice", 1, form));
         jdbc.update("UPDATE activity SET status='BUDGET_PENDING' WHERE id=1");
         form.setVersion(1);
@@ -154,24 +155,24 @@ class ActivityVisibilityIntegrationTest {
     }
 
     @Test
-    void roleSpecificGuidanceMatchesRegistrationPermissions() throws Exception {
+    void roleSpecificActionsMatchRegistrationPermissions() throws Exception {
         mvc.perform(get("/").with(user("reviewer").roles("REVIEWER")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("查看授权组织的活动")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("查看与登记本组织活动"))));
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("支出核对")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出登记"))));
         mvc.perform(get("/activities").with(user("reviewer").roles("REVIEWER")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("查看授权组织的活动及预算进度")))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("活动管理")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("登记活动"))));
         mvc.perform(get("/activities/new").with(user("reviewer").roles("REVIEWER"))).andExpect(status().isForbidden());
         mvc.perform(post("/activities").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get("/").with(user("admin").roles("ADMIN"))).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("查看与登记本组织活动"))));
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出登记"))));
         mvc.perform(get("/").with(user("alice").roles("OWNER"))).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("查看与登记本组织活动")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("支出登记")));
         jdbc.update("INSERT INTO sys_user VALUES (6,'dual',1,TRUE)");
         jdbc.update("INSERT INTO sys_user_role VALUES (6,1), (6,2)");
         jdbc.update("INSERT INTO review_scope VALUES (6,2)");
         mvc.perform(get("/activities").with(user("dual").roles("OWNER", "REVIEWER")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("登记本组织活动，查看授权范围内的活动")))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("登记活动")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity A")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity B")));
     }
