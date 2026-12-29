@@ -20,7 +20,9 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         if (account == null) {
             throw new UsernameNotFoundException("用户不存在");
         }
-        String[] roles = mapper.findRoleCodes(account.id()).toArray(String[]::new);
+        var codes = mapper.findRoleCodes(account.id());
+        // MEMBER 是独立只读身份。旧数据若同时带有写角色，不叠加权限。
+        String[] roles = codes.contains("MEMBER") ? new String[]{"MEMBER"} : codes.toArray(String[]::new);
         return User.withUsername(account.username())
                 .password(account.passwordHash())
                 .disabled(!account.enabled())

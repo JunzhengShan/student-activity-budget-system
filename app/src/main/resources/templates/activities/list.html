@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"><title>活动管理</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
-<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main">
 <h1>活动管理</h1>
 <p class="alert" th:if="${param.created}">活动登记成功。</p>
 <div class="activity-toolbar">

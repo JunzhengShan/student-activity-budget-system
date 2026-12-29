@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>操作提示</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
-<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main">
 <h1>暂时无法完成操作</h1>
 <section class="card"><p class="alert alert-error" th:text="${message}"></p>
 <button type="button" class="button-secondary" onclick="history.back()">返回上一页</button>

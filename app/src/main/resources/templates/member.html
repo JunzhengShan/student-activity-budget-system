@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>本组织活动 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main board">
+<div class="heading"><div><h1 th:text="${navSection=='public'?'经费公示':navSection=='notices'?'组织公告':summaries.empty?'协会活动':summaries[0].organization}"></h1>
+  <small th:if="${!summaries.empty}" th:text="${navSection=='public' or navSection=='notices'?summaries[0].organization:'协会活动'}"></small>
+</div></div>
+<p th:if="${summaries.empty}">暂无已批准的活动。</p>
+<div th:unless="${summaries.empty}" th:with="feature=${summaries[0]}">
+ <div class="duo" th:unless="${navSection=='public'}">
+  <div>
+    <div class="art" th:if="${navSection!='notices'}">
+      <div class="poster">
+        <b th:text="${@statusLabels.label(feature.status)}"></b>
+        <h2 th:text="${feature.name}"></h2>
+        <p th:if="${feature.startTime!=null}" th:text="${#temporals.format(feature.startTime,'M 月 d 日')+(feature.endTime!=null?' — '+#temporals.format(feature.endTime,'M 月 d 日'):'')}"></p>
+        <p th:text="${feature.location}"></p>
+        <button class="bare" data-event="0">查看活动详情　→</button>
+      </div>
+    </div>
+    <div th:classappend="${navSection!='notices'?'agenda':''}">
+      <div class="line"><h2>活动公告</h2><a th:if="${navSection!='notices'}" th:href="@{/(view='notices')}">全部公告 →</a></div>
+      <th:block th:each="a,it : ${summaries}">
+        <button th:if="${navSection=='notices' or it.index<4}" class="entry-link" th:attr="data-event=${it.index}">
+          <span th:text="${a.name+(a.status=='ARCHIVED'?' · 结算已公示':' · 活动安排')}"></span>
+          <time th:text="${a.startTime!=null?#temporals.format(a.startTime,'yyyy-MM-dd'):''}"></time>
+        </button>
+      </th:block>
+    </div>
+  </div>
+  <div>
+    <div class="line"><h2>活动日历</h2><div class="months"><button class="bare" id="prev" aria-label="上月">‹</button><span id="month"></span><button class="bare" id="next" aria-label="下月">›</button></div></div>
+    <div id="calendar"></div>
+    <div class="agenda"><div class="line"><h2>当月活动</h2></div><div id="schedule"></div></div>
+  </div>
+ </div>
+ <div class="scroll" th:if="${navSection=='public'}">
+<table th:unless="${#lists.isEmpty(summaries)}">
+<thead><tr><th>组织</th><th>活动</th><th>开始时间</th><th>结束时间</th><th>地点</th><th>状态</th><th>批准预算（元）</th><th>结算金额（元）</th></tr></thead>
+<tbody><tr th:each="a : ${summaries}">
+<td th:text="${a.organization}"></td><td th:text="${a.name}"></td>
+<td th:text="${a.startTime != null ? #temporals.format(a.startTime, 'yyyy-MM-dd HH:mm') : '—'}"></td><td th:text="${a.endTime != null ? #temporals.format(a.endTime, 'yyyy-MM-dd HH:mm') : '—'}"></td>
+<td th:text="${a.location}"></td><td th:text="${@statusLabels.label(a.status)}"></td>
+<td th:text="${a.approved}"></td><td th:text="${a.settled ?: '—'}"></td>
+</tr></tbody></table>
+ </div>
+ <div hidden>
+  <div th:each="a : ${summaries}" class="event-data" th:with="statusText=${@statusLabels.label(a.status)}" th:attr="data-name=${a.name},data-start=${a.startTime},data-end=${a.endTime},data-location=${a.location},data-status=${statusText}"></div>
+ </div>
+ <dialog id="activity-info"><h2>活动详情</h2><div id="event-list"></div><form method="dialog"><button>关闭</button></form></dialog>
+</div>
+<script defer th:src="@{/js/member.js}"></script>
+</main></div></body></html>

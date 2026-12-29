@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>预算详情</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
-<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main">
 <h1>预算详情</h1>
 <p><a class="action action-secondary" th:href="@{/activities/{a}/budgets(a=${activity.id})}"><span aria-hidden="true">←</span> 返回预算列表</a></p>
 <p class="alert" th:if="${param.submitted}">预算已提交，等待审核。</p>

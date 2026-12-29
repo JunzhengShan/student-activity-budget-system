@@ -55,12 +55,15 @@ interface SettlementMapper {
     void save(long id, String description, String reason, BigDecimal spent);
 
     @Select("""
-        SELECT COUNT(*) FROM expense e WHERE e.activity_id=#{activity} AND e.status='VALID'
+        SELECT COUNT(*) FROM expense e WHERE e.activity_id=#{activity} AND e.status='APPROVED'
          AND NOT EXISTS (SELECT 1 FROM
         """ + ExpenseMapper.ACTIVE_FILES + """
         f WHERE f.expense_id=e.id)
         """)
     int missing(long activity);
+
+    @Select("SELECT COUNT(*) FROM expense WHERE activity_id=#{activity} AND status NOT IN ('APPROVED','VOID')")
+    int unfinished(long activity);
 
     @Insert("""
         INSERT INTO settlement_expense_snapshot
@@ -72,7 +75,7 @@ interface SettlementMapper {
         """ + ExpenseMapper.ACTIVE_FILES + """
         f WHERE f.expense_id=e.id)
         FROM expense e JOIN expense_category c ON c.id=e.category_id
-        WHERE e.activity_id=#{activity} AND e.status='VALID'
+        WHERE e.activity_id=#{activity} AND e.status='APPROVED'
         """)
     void snapshot(long id, long activity);
 

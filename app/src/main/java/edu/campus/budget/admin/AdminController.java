@@ -47,7 +47,16 @@ public class AdminController {
         var scopes=new java.util.HashMap<Long,java.util.List<Long>>();
         db.query("SELECT reviewer_id,organization_id FROM review_scope", (org.springframework.jdbc.core.RowCallbackHandler)
             rs -> scopes.computeIfAbsent(rs.getLong(1), k -> new java.util.ArrayList<>()).add(rs.getLong(2)));
-        for(var u:users) u.put("scopes",scopes.getOrDefault(((Number)u.get("id")).longValue(),List.of()));
+        var orgs=db.query("SELECT id,name FROM organization ORDER BY id", rs -> {
+            var names=new java.util.HashMap<Long,String>();
+            while(rs.next()) names.put(rs.getLong(1),rs.getString(2));
+            return names;
+        });
+        for(var u:users) {
+            var ids=scopes.getOrDefault(((Number)u.get("id")).longValue(),List.of());
+            u.put("scopes",ids);
+            u.put("scopeNames",String.join("、", ids.stream().map(orgs::get).toList()));
+        }
         model.addAttribute("users",users);
         return "admin";
     }
@@ -82,23 +91,23 @@ public class AdminController {
         valid(id==null || id!=self,"不能在此修改自己的管理员账号");
         valid(username.matches("[A-Za-z0-9_.-]{3,40}"),"账号须为 3 到 40 位英文字母、数字或 . _ -");
         valid(!realName.isBlank() && realName.length()<=80,"请填写姓名");
-        valid(List.of("OWNER","REVIEWER","ADMIN").contains(role),"角色无效");
-        boolean owner=role.equals("OWNER"),reviewer=role.equals("REVIEWER");
-        if(owner && enabled) valid(activeOrg(organizationId),"请选择已启用的所属组织");
+        valid(List.of("MEMBER","OWNER","REVIEWER","ADMIN").contains(role),"角色无效");
+        boolean hasOrg=role.equals("OWNER") || role.equals("MEMBER"),reviewer=role.equals("REVIEWER");
+        if(hasOrg && enabled) valid(activeOrg(organizationId),"请选择已启用的所属组织");
         if(reviewer && enabled) valid(scope!=null && !scope.isEmpty() && scope.stream().allMatch(this::activeOrg),"请选择有效的审核范围");
         if(id==null || !password.isEmpty())
             valid(password.length()>=10 && !password.isBlank() && password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=72,
                 "密码至少 10 位，最多 72 字节");
         if(id==null) {
             db.update("INSERT INTO sys_user(username,real_name,password_hash,organization_id,enabled) VALUES(?,?,?,?,?)",
-                username,realName.strip(),encoder.encode(password),owner?organizationId:null,enabled);
+                username,realName.strip(),encoder.encode(password),hasOrg?organizationId:null,enabled);
             id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         } else {
             var existing=db.queryForList("SELECT username FROM sys_user WHERE id=? FOR UPDATE",String.class,id);
             valid(existing.size()==1 && username.equals(existing.get(0)),"账号不存在或已变更");
             valid(db.queryForObject("SELECT COUNT(*) FROM sys_user_role WHERE user_id=?",Integer.class,id)<=1,
                 "此账号已分配多个角色，请保留现有权限");
-            db.update("UPDATE sys_user SET real_name=?,organization_id=?,enabled=? WHERE id=?",realName.strip(),owner?organizationId:null,enabled,id);
+            db.update("UPDATE sys_user SET real_name=?,organization_id=?,enabled=? WHERE id=?",realName.strip(),hasOrg?organizationId:null,enabled,id);
             if(!password.isEmpty()) db.update("UPDATE sys_user SET password_hash=? WHERE id=?",encoder.encode(password),id);
             db.update("DELETE FROM review_scope WHERE reviewer_id=?",id);
             db.update("DELETE FROM sys_user_role WHERE user_id=?",id);

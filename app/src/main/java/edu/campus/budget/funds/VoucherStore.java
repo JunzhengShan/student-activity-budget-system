@@ -55,10 +55,15 @@ class VoucherStore {
         return new Stored(key,name,mime,bytes.length);
     }
 
-    ResponseEntity<FileSystemResource> download(String key, String name) {
+    Path requireFile(String key) {
         Path path = root.resolve(key).normalize();
         if (!root.equals(path.getParent()) || !Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "凭证文件不存在");
+        return path;
+    }
+
+    ResponseEntity<FileSystemResource> download(String key, String name) {
+        Path path = requireFile(key);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
             .header("X-Content-Type-Options","nosniff")
             .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename(name,StandardCharsets.UTF_8).build().toString())

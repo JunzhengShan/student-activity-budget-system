@@ -46,8 +46,11 @@ interface FundsMapper {
     @Select("SELECT id,name,enabled FROM expense_category ORDER BY id")
     List<Category> categories();
 
-    @Select("SELECT COALESCE(SUM(amount),0) FROM expense WHERE activity_id=#{id} AND status='VALID'")
+    @Select("SELECT COALESCE(SUM(amount),0) FROM expense WHERE activity_id=#{id} AND status='APPROVED'")
     BigDecimal spent(long id);
+
+    @Select("SELECT COALESCE(SUM(amount),0) FROM expense WHERE activity_id=#{id} AND status='PENDING'")
+    BigDecimal pendingAmount(long id);
 
     // 分别聚合预算和支出，避免同一类别存在多条明细时金额重复。
     @Select("""
@@ -58,7 +61,7 @@ interface FundsMapper {
           SELECT b.activity_id,i.category_id,i.amount planned,0 spent
           FROM budget_item i JOIN budget_application b ON b.id=i.budget_application_id AND b.status='APPROVED'
           UNION ALL
-          SELECT activity_id,category_id,0,amount FROM expense WHERE status='VALID'
+          SELECT activity_id,category_id,0,amount FROM expense WHERE status='APPROVED'
         ) x ON x.activity_id=a.id
         GROUP BY a.id,x.category_id ORDER BY a.id,x.category_id
         """)

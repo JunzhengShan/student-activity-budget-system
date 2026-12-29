@@ -1,2 +1,8 @@
 /target/
-/student-activity-budget-system.zip
+*.log
+.env
+.idea/
+*.iml
+.vscode/
+/application-local.properties
+/vouchers/

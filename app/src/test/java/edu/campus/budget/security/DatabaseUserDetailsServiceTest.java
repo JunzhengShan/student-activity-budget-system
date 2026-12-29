@@ -23,6 +23,14 @@ class DatabaseUserDetailsServiceTest {
     }
 
     @Test
+    void memberNeverInheritsWriteAccessFromAnotherRole() {
+        when(mapper.findByUsername("reader")).thenReturn(new UserAccount(9L,"reader","hash",true));
+        when(mapper.findRoleCodes(9L)).thenReturn(List.of("MEMBER","OWNER","ADMIN"));
+        var user=service.loadUserByUsername("reader");
+        assertEquals(List.of("ROLE_MEMBER"),user.getAuthorities().stream().map(a -> a.getAuthority()).toList());
+    }
+
+    @Test
     void missingUserIsRejected() {
         assertThrows(UsernameNotFoundException.class, () -> service.loadUserByUsername("missing"));
         verify(mapper, never()).findRoleCodes(anyLong());

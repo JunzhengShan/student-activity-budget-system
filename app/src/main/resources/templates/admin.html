@@ -5,29 +5,51 @@
   <title>系统管理 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body><div class="app-shell">
-<aside th:replace="~{fragments/shell :: sidebar}"></aside>
-<main class="main">
-  <h1>账号与基础数据</h1>
+<header th:replace="~{fragments/shell :: top}"></header>
+<main class="main board">
   <p class="alert" th:if="${param.saved}">已保存。</p>
   <p class="alert alert-error" th:if="${problem}" th:text="${problem}"></p>
-  <section class="admin-section">
-    <h2>用户管理</h2>
-    <details><summary>＋ 新建账号</summary><div th:replace="~{::account(null)}"></div></details>
-    <details th:each="u : ${users}">
-       <summary><span th:text="${u.real_name+' · '+u.username}"></span>　
-         <span class="status" th:text="${u.role_name}"></span>
-         <span class="muted" th:text="${u.org_name}"></span>
-         <span th:unless="${u.enabled}" class="status status-REJECTED">已停用</span>
-       </summary>
-       <p th:if="${u.id == self}" class="muted">当前账号</p>
-       <div th:unless="${u.id == self}"><div th:replace="~{::account(${u})}"></div></div>
-    </details>
-  </section>
-  <h2 id="dictionary">组织与类别</h2>
-  <div class="admin-grid">
-    <div th:replace="~{::dictionary('organization','学生组织',${organization})}"></div>
-    <div th:replace="~{::dictionary('activity_type','活动类型',${activity_type})}"></div>
-    <div th:replace="~{::dictionary('expense_category','支出类别',${expense_category})}"></div>
+  <div th:if="${navSection=='org' or navSection=='base'}">
+    <div class="heading"><h1 th:text="${navSection=='org'?'组织管理':'基础数据'}"></h1></div>
+    <div class="admin-grid" id="dictionary">
+      <th:block th:if="${navSection=='org'}"><div th:replace="~{::dictionary('organization','学生组织',${organization})}"></div></th:block>
+      <th:block th:if="${navSection=='base'}">
+        <div th:replace="~{::dictionary('activity_type','活动类型',${activity_type})}"></div>
+        <div th:replace="~{::dictionary('expense_category','支出类别',${expense_category})}"></div>
+      </th:block>
+    </div>
+  </div>
+  <div th:unless="${navSection=='org' or navSection=='base'}" th:with="scopeOnly=${navSection=='scope'}">
+    <div class="heading"><div><h1 th:text="${scopeOnly?'审核范围':'账号管理'}"></h1><small id="number"></small></div>
+      <button type="button" th:unless="${scopeOnly}" data-open="new-user">＋ 新建账号</button>
+    </div>
+    <dialog id="new-user" class="admin-section" th:unless="${scopeOnly}"><div class="line"><h2>新建账号</h2><button class="bare" data-close>关闭</button></div><div th:replace="~{::account(null)}"></div></dialog>
+    <div class="orgs">
+      <aside id="groups">
+        <button class="bare selected" data-org="" th:text="${scopeOnly?'全部审核员':'全部账号'}"></button>
+        <button class="bare" th:each="org : ${organization}" th:attr="data-org=${org.id}" th:text="${org.name}"></button>
+        <button class="bare" th:unless="${scopeOnly}" data-org="admin">校级管理</button>
+      </aside>
+      <div>
+        <div class="toolbar"><h2 id="current-group">全部账号</h2><input id="search" type="search" aria-label="搜索姓名或账号" placeholder="搜索姓名或账号"></div>
+        <div class="scroll"><table>
+          <thead><tr><th>姓名</th><th>所属组织或审核范围</th><th>用户角色</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="accounts"><tr th:each="u,it : ${users}" th:if="${!scopeOnly or u.code=='REVIEWER'}"
+              th:attr="data-groups=${u.code=='ADMIN'?'admin':(u.code=='REVIEWER'?#strings.listJoin(u.scopes,','):u.organization_id)}">
+            <td><span th:text="${u.real_name}"></span><small th:text="${u.username}"></small></td>
+            <td th:text="${u.code=='REVIEWER'?u.scopeNames:(u.org_name?:'—')}"></td>
+            <td th:text="${u.role_name}"></td>
+            <td th:text="${u.enabled?'启用':'停用'}" th:classappend="${!u.enabled?'warn':''}"></td>
+            <td><span th:if="${u.id==self}">当前账号</span><button th:unless="${u.id==self}" class="bare" th:attr="data-open='edit-'+${it.index}">管理</button></td>
+          </tr></tbody>
+        </table></div>
+        <p id="no-users" hidden>暂无匹配的账号。</p>
+      </div>
+    </div>
+    <dialog class="admin-section" th:each="u,it : ${users}" th:if="${u.id!=self and (!scopeOnly or u.code=='REVIEWER')}" th:id="'edit-'+${it.index}">
+      <div class="line"><h2>管理账号</h2><button class="bare" data-close>关闭</button></div>
+      <div th:replace="~{::account(${u})}"></div>
+    </dialog>
   </div>
 </main></div>
 <th:block th:if="${false}">
@@ -38,6 +60,7 @@
     <label>姓名<input required name="realName" maxlength="80" th:value="${user?.real_name}"></label>
     <label>密码<input type="password" name="password" autocomplete="new-password" minlength="10" th:required="${user==null}" th:placeholder="${user==null?'至少 10 位':'留空保持原密码'}"></label>
     <label>角色<select name="role" required>
+      <option value="MEMBER" th:selected="${user?.code=='MEMBER'}">普通成员</option>
       <option value="OWNER" th:selected="${user?.code=='OWNER'}">学生组织负责人</option>
       <option value="REVIEWER" th:selected="${user?.code=='REVIEWER'}">经费审核人员</option>
       <option value="ADMIN" th:selected="${user?.code=='ADMIN'}">系统管理员</option>
@@ -65,9 +88,34 @@
 </section>
 </th:block>
 <script>
+const groups=document.getElementById('groups');
+if(groups){
+  const search=document.getElementById('search');
+  function filter(){
+    const group=groups.querySelector('.selected');
+    document.getElementById('current-group').textContent=group.textContent;
+    let count=0;
+    for(const row of document.querySelectorAll('#accounts tr')){
+      const match=!group.dataset.org || (row.dataset.groups||'').split(',').includes(group.dataset.org);
+      row.hidden=!match || !row.cells[0].textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+      if(!row.hidden) count++;
+    }
+    document.getElementById('number').textContent=count+' 个账号';
+    document.getElementById('no-users').hidden=count>0;
+  }
+  groups.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+    groups.querySelector('.selected').classList.remove('selected');
+    button.classList.add('selected');
+    filter();
+  });
+  search.oninput=filter;
+  filter();
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.open).showModal());
+  document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+}
 for(const role of document.querySelectorAll('select[name=role]')){
   function update(){
-    role.form.querySelector('[data-owner]').style.display=role.value==='OWNER'?'grid':'none';
+    role.form.querySelector('[data-owner]').style.display=['OWNER','MEMBER'].includes(role.value)?'grid':'none';
     role.form.querySelector('[data-reviewer]').hidden=role.value!=='REVIEWER';
   }
   role.addEventListener('change',update);

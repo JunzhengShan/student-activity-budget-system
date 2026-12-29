@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 
 @Component
 public class StatusLabels {
+    public String money(String value) {
+        return String.format(java.util.Locale.US, "%,.2f", new BigDecimal(value));
+    }
     public String quantity(BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
     }

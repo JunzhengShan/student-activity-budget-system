@@ -1,16 +1,41 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
-<aside th:fragment="sidebar" class="sidebar">
-  <a class="brand" th:href="@{/}"><span class="brand-mark">经</span><span>活动经费管理</span></a>
-  <nav aria-label="主导航">
-    <a th:href="@{/}" th:classappend="${currentPath == '/' ? 'active' : ''}" th:attr="aria-current=${currentPath == '/' ? 'page' : null}"><span class="nav-icon">01</span>工作台</a>
-    <a th:if="${showFundsNav}" th:href="@{/activities}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/activities') ? 'page' : null}"><span class="nav-icon">02</span>活动管理</a>
-    <a th:href="@{/notifications}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/notifications') ? 'page' : null}"><span class="nav-icon">03</span>消息中心</a>
-    <a th:if="${showReviewNav}" th:href="@{/reviews/budgets}" th:classappend="${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'active' : ''}" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/reviews') ? 'page' : null}"><span class="nav-icon">04</span>预算审核</a>
-    <a th:if="${showFundsNav}" th:href="@{/funds}" th:classappend="${currentPath == '/funds' ? 'active' : ''}"><span class="nav-icon" th:text="${showReviewNav ? '05' : '04'}"></span>经费执行</a>
-    <a th:if="${showAdminNav}" th:href="@{/admin}" th:classappend="${currentPath == '/admin' ? 'active' : ''}"><span class="nav-icon">管理</span>系统管理</a>
-  </nav>
-  <div class="sidebar-note"><span>当前账号</span><br><strong th:text="${sessionName}"></strong>
-    <form method="post" th:action="@{/logout}"><button class="action-small action-secondary" type="submit">退出登录</button></form>
+<span class="brand" th:fragment="brand"><svg viewBox="0 0 52 56" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5Q26-1 48 5V29Q48 44 26 53Q4 44 4 29Z"/><path d="M10 17 26 9l16 8z" fill="currentColor"/><path d="M10 21H42M10 35Q18 34 26 39Q34 34 42 35M13 39Q22 39 26 44Q30 39 39 39M14 24v8m8-8v9m8-9v9m8-9v8" stroke-width="2.8"/></svg>校园活动经费管理系统</span>
+<header class="mast" th:fragment="top">
+  <div class="mast-inner">
+    <a th:href="@{/}" class="logo"><span th:replace="~{fragments/shell :: brand}"></span></a>
+    <nav aria-label="主导航">
+      <th:block th:if="${memberOnly}">
+        <a data-section="home" th:attr="aria-current=${navSection == 'home' ? 'page' : null}" th:href="@{/}">协会活动</a>
+        <a data-section="public" th:attr="aria-current=${navSection == 'public' ? 'page' : null}" th:href="@{/(view='public')}">经费公示</a>
+        <a data-section="notices" th:attr="aria-current=${navSection == 'notices' ? 'page' : null}" th:href="@{/(view='notices')}">组织公告</a>
+      </th:block>
+      <th:block th:if="${showFundsNav==true and showReviewNav!=true}">
+        <a data-section="home" th:attr="aria-current=${navSection == 'home' ? 'page' : null}" th:href="@{/}">经费总览</a>
+        <a data-section="activities" th:attr="aria-current=${navSection == 'activities' ? 'page' : null}" th:href="@{/activities}">活动与预算</a>
+        <a data-section="funds" th:attr="aria-current=${navSection == 'funds' ? 'page' : null}" th:href="@{/funds}">支出管理</a>
+        <a data-section="settle" th:attr="aria-current=${navSection == 'settle' ? 'page' : null}" th:href="@{/funds(tab='settle')}">活动结算</a>
+      </th:block>
+      <th:block th:if="${showReviewNav}">
+        <a data-section="home" th:attr="aria-current=${navSection == 'home' ? 'page' : null}" th:href="@{/}">支出审核</a>
+        <a data-section="review" th:attr="aria-current=${navSection == 'review' ? 'page' : null}" th:href="@{/reviews/budgets}">预算审核</a>
+        <a data-section="settle" th:attr="aria-current=${navSection == 'settle' ? 'page' : null}" th:href="@{/funds(tab='settle')}">结算审核</a>
+        <a data-section="activities" th:attr="aria-current=${navSection == 'activities' ? 'page' : null}" th:href="@{/activities}">授权活动</a>
+        <a data-section="funds" th:attr="aria-current=${navSection == 'funds' ? 'page' : null}" th:href="@{/funds}">经费记录</a>
+      </th:block>
+      <a th:if="${showFundsNav}" data-section="chart" th:attr="aria-current=${navSection == 'chart' ? 'page' : null}" th:href="@{/funds(tab='chart')}">统计分析</a>
+      <th:block th:if="${showAdminNav}">
+        <a data-section="accounts" th:attr="aria-current=${navSection == 'accounts' ? 'page' : null}" th:href="@{/admin}">账号管理</a>
+        <a data-section="org" th:attr="aria-current=${navSection == 'org' ? 'page' : null}" th:href="@{/admin(view='org')}">组织管理</a>
+        <a data-section="scope" th:attr="aria-current=${navSection == 'scope' ? 'page' : null}" th:href="@{/admin(view='scope')}">审核范围</a>
+        <a data-section="base" th:attr="aria-current=${navSection == 'base' ? 'page' : null}" th:href="@{/admin(view='base')}">基础数据</a>
+      </th:block>
+      <a th:unless="${memberOnly}" data-section="messages" th:attr="aria-current=${navSection == 'messages' ? 'page' : null}" th:href="@{/notifications}">消息中心<span class="count" th:if="${unreadCount!=null and unreadCount>0}" th:text="${unreadCount}"></span></a>
+    </nav>
+    <div class="identity">
+      <strong th:title="${sessionName}" th:text="${displayName}"></strong>
+      <span th:unless="${displayName=='系统管理员' and showAdminNav==true}" th:text="${memberOnly==true ? '普通成员' : showAdminNav==true ? '系统管理员' : showReviewNav==true ? '经费审核员' : showFundsNav==true ? '组织负责人' : ''}"></span>
+      <form method="post" th:action="@{/logout}"><button type="submit">退出</button></form>
+    </div>
   </div>
-</aside>
+</header>
 </body></html>

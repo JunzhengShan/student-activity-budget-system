@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface UserAccountMapper {
+    @Select("SELECT real_name FROM sys_user WHERE username=#{username} AND enabled=TRUE")
+    String displayName(String username);
+
     @Select("""
         SELECT id, username, password_hash AS passwordHash, enabled
         FROM sys_user WHERE username = #{username}

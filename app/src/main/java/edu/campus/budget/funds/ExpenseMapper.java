@@ -6,14 +6,22 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 interface ExpenseMapper {
     record Expense(long id, long activityId, long categoryId, String category, String amount,
-                   String expenseDate, String purpose, String status, int version, String reason) {}
+                   String expenseDate, String purpose, String status, int version, String reason,
+                   long budgetId, long creator, int roundNo, Long submittedBy, String submitter,
+                   String opinion, String reviewer) {}
     record FileInfo(long id, long expenseId, String originalName, String mimeType, long fileSize) {}
     record Audit(String action, String operator, String time, String reason, String beforeData, String afterData) {}
 
     String LIST = """
         SELECT e.id,e.activity_id,e.category_id,c.name,CAST(e.amount AS CHAR),
-               DATE_FORMAT(e.expense_date,'%Y-%m-%d'),e.purpose,e.status,e.version,l.reason
+               DATE_FORMAT(e.expense_date,'%Y-%m-%d'),e.purpose,e.status,e.version,l.reason,
+               e.approved_budget_id,e.created_by,COALESCE(r.round_no,0),r.submitted_by,
+               applicant.real_name AS submitter,r.opinion,reviewer.real_name AS reviewer
         FROM expense e JOIN expense_category c ON c.id=e.category_id
+        LEFT JOIN expense_review r ON r.expense_id=e.id AND r.round_no=(
+          SELECT MAX(prev.round_no) FROM expense_review prev WHERE prev.expense_id=e.id)
+        LEFT JOIN sys_user applicant ON applicant.id=r.submitted_by
+        LEFT JOIN sys_user reviewer ON reviewer.id=r.reviewer_id
         LEFT JOIN operation_log l ON l.business_type='EXPENSE' AND l.record_id=e.id AND l.action='VOID'
         """;
 
@@ -24,8 +32,8 @@ interface ExpenseMapper {
     Expense find(long id);
 
     @Insert("""
-        INSERT INTO expense(activity_id,approved_budget_id,category_id,amount,expense_date,purpose,created_by)
-        VALUES(#{a.id},#{a.budgetId},#{form.categoryId},#{form.amount},#{form.expenseDate},#{form.purpose},#{user})
+        INSERT INTO expense(activity_id,approved_budget_id,category_id,amount,expense_date,purpose,created_by,status)
+        VALUES(#{a.id},#{a.budgetId},#{form.categoryId},#{form.amount},#{form.expenseDate},#{form.purpose},#{user},'DRAFT')
         """)
     void create(FundsMapper.Activity a, ExpenseService.Form form, long user);
 
@@ -38,8 +46,70 @@ interface ExpenseMapper {
         """)
     void edit(long id, ExpenseService.Form form);
 
-    @Update("UPDATE expense SET status='VOID',version=version+1 WHERE id=#{id}")
-    void cancel(long id);
+    @Update("UPDATE expense SET status=#{status},version=version+1 WHERE id=#{id}")
+    void transition(long id, String status);
+
+    @Update("UPDATE expense SET version=version+1 WHERE id=#{id}")
+    void bumpVersion(long id);
+
+    @Insert("""
+        INSERT INTO expense_review(expense_id,round_no,submitted_by,expense_snapshot,voucher_snapshot)
+        VALUES(#{id},#{round},#{user},#{snapshot},#{vouchers})
+        """)
+    void submit(long id,int round,long user,String snapshot,String vouchers);
+
+    @Update("""
+        UPDATE expense_review SET reviewer_id=#{user},opinion=#{opinion},result=#{result},reviewed_at=NOW()
+        WHERE expense_id=#{id} AND round_no=#{round} AND result='PENDING'
+        """)
+    int decide(long id,int round,long user,String result,String opinion);
+
+    record Pending(long id,long activityId,String activity,String organization,String purpose,String amount,
+                   String expenseDate,String category,String submitter,String submittedAt,int version,int roundNo) {}
+    @Select("""
+        SELECT e.id,a.id AS activity_id,a.name AS activity_name,o.name AS organization_name,e.purpose,CAST(e.amount AS CHAR),
+               DATE_FORMAT(e.expense_date,'%Y-%m-%d'),c.name AS category_name,applicant.real_name,
+               DATE_FORMAT(r.submitted_at,'%Y-%m-%d %H:%i'),e.version,r.round_no
+        FROM activity a
+        """ + FundsMapper.SCOPE + """
+        JOIN organization o ON o.id=a.organization_id
+        JOIN expense e ON e.activity_id=a.id AND e.status='PENDING'
+        JOIN expense_category c ON c.id=e.category_id
+        JOIN expense_review r ON r.expense_id=e.id AND r.result='PENDING'
+        JOIN sys_user applicant ON applicant.id=r.submitted_by
+        WHERE a.status='EXECUTING' ORDER BY r.submitted_at,e.id
+        """)
+    List<Pending> reviewQueue(@Param("actor") FundsAccess.Actor actor);
+
+    @Select("""
+        SELECT DISTINCT a.id FROM activity a
+        """ + FundsMapper.SCOPE + """
+        JOIN expense e ON e.activity_id=a.id AND e.status='PENDING'
+        WHERE a.status='EXECUTING' ORDER BY a.id
+        """)
+    List<Long> pendingActivities(@Param("actor") FundsAccess.Actor actor);
+
+    @Select("""
+        SELECT f.storage_key, f.original_name
+        FROM expense_attachment f JOIN expense_review r ON r.expense_id=f.expense_id
+        WHERE f.expense_id=#{id} AND f.id=#{file} AND r.round_no=#{round}
+          AND JSON_CONTAINS(r.voucher_snapshot,JSON_OBJECT('id',f.id))
+        """)
+    StoredFile historicalFile(long id,int round,long file);
+    record Submitted(int roundNo,String result,String purpose,String amount,String files,String submitter,
+                     String submittedAt,String reviewer,String opinion,String reviewedAt) {}
+
+    @Select("""
+        SELECT r.round_no,r.result,r.expense_snapshot->>'$.purpose',r.expense_snapshot->>'$.amount',
+               CAST(r.voucher_snapshot AS CHAR),u.real_name AS submitter,DATE_FORMAT(r.submitted_at,'%Y-%m-%d %H:%i:%s'),
+               v.real_name AS reviewer,r.opinion,DATE_FORMAT(r.reviewed_at,'%Y-%m-%d %H:%i:%s')
+        FROM expense_review r JOIN sys_user u ON u.id=r.submitted_by
+        LEFT JOIN sys_user v ON v.id=r.reviewer_id
+        WHERE r.expense_id=#{id} ORDER BY r.round_no DESC
+        """)
+    List<Submitted> submissions(long id);
+
+    record StoredFile(String key,String name) {}
 
     @Insert("""
         INSERT INTO operation_log(operator_id,business_type,record_id,action,before_data,after_data,reason)

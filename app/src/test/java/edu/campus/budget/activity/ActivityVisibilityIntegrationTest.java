@@ -33,10 +33,12 @@ class ActivityVisibilityIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbc.execute("DROP ALL OBJECTS");
-        jdbc.execute("CREATE TABLE sys_user (id BIGINT PRIMARY KEY, username VARCHAR(80), organization_id BIGINT, enabled BOOLEAN)");
+        jdbc.execute("CREATE TABLE sys_user (id BIGINT PRIMARY KEY, username VARCHAR(80), organization_id BIGINT, enabled BOOLEAN, real_name VARCHAR(80), password_hash VARCHAR(255))");
         jdbc.execute("CREATE TABLE sys_role (id BIGINT PRIMARY KEY, code VARCHAR(40))");
         jdbc.execute("CREATE TABLE sys_user_role (user_id BIGINT, role_id BIGINT)");
         jdbc.execute("CREATE TABLE review_scope (reviewer_id BIGINT, organization_id BIGINT)");
+        jdbc.execute("CREATE TABLE expense (activity_id BIGINT, status VARCHAR(16),approved_budget_id BIGINT,amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE budget_application(id BIGINT,activity_id BIGINT,status VARCHAR(16),total_amount DECIMAL(12,2))");
         jdbc.execute("CREATE TABLE notification (id BIGINT PRIMARY KEY,recipient_id BIGINT,is_read BOOLEAN)");
         jdbc.execute("CREATE TABLE organization (id BIGINT PRIMARY KEY, name VARCHAR(100), enabled BOOLEAN)");
         jdbc.execute("CREATE TABLE activity_type (id BIGINT PRIMARY KEY, name VARCHAR(100), enabled BOOLEAN)");
@@ -44,7 +46,7 @@ class ActivityVisibilityIntegrationTest {
         jdbc.update("INSERT INTO organization VALUES (1,'Org A',TRUE), (2,'Org B',TRUE)");
         jdbc.update("INSERT INTO activity_type VALUES (1,'Exhibition',TRUE), (2,'Disabled type',FALSE)");
         jdbc.update("INSERT INTO sys_role VALUES (1,'OWNER'), (2,'REVIEWER'), (3,'ADMIN')");
-        jdbc.update("INSERT INTO sys_user VALUES (1,'alice',1,TRUE), (2,'bob',2,TRUE), (3,'reviewer',NULL,TRUE), (4,'admin',NULL,TRUE), (5,'disabled',1,FALSE)");
+        jdbc.update("INSERT INTO sys_user(id,username,organization_id,enabled) VALUES (1,'alice',1,TRUE), (2,'bob',2,TRUE), (3,'reviewer',NULL,TRUE), (4,'admin',NULL,TRUE), (5,'disabled',1,FALSE)");
         jdbc.update("INSERT INTO sys_user_role VALUES (1,1), (2,1), (3,2), (4,3), (5,1)");
         jdbc.update("INSERT INTO review_scope VALUES (3,2)");
         jdbc.update("INSERT INTO activity (id,organization_id,name) VALUES (1,1,'Activity A'), (2,2,'Activity B')");
@@ -155,20 +157,39 @@ class ActivityVisibilityIntegrationTest {
     }
 
     @Test
+    void fundsUseSingleNavigation() throws Exception {
+        for (String tab : List.of("list","monitor","settle","chart","history")) {
+            String section=switch(tab) {
+                case "history","chart" -> "chart";
+                case "settle" -> "settle";
+                default -> "funds";
+            };
+            var result=mvc.perform(get("/funds").param("tab",tab).with(user("alice").roles("OWNER")))
+                    .andExpect(status().isOk()).andReturn();
+            String html=result.getResponse().getContentAsString();
+            assertEquals(1,html.split("<nav ").length-1);
+            assertEquals(1,html.split("data-section=\"chart\"").length-1);
+            assertEquals(1,html.split("aria-current=\"page\"").length-1);
+            org.hamcrest.MatcherAssert.assertThat(html,org.hamcrest.Matchers.matchesPattern(
+                "(?s).*<a [^>]*data-section=\""+section+"\"[^>]*aria-current=\"page\".*"));
+        }
+    }
+
+    @Test
     void roleSpecificActionsMatchRegistrationPermissions() throws Exception {
         mvc.perform(get("/").with(user("reviewer").roles("REVIEWER")))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("支出核对")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出登记"))));
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("支出审核")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出管理"))));
         mvc.perform(get("/activities").with(user("reviewer").roles("REVIEWER")))
                 .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("活动管理")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("登记活动"))));
         mvc.perform(get("/activities/new").with(user("reviewer").roles("REVIEWER"))).andExpect(status().isForbidden());
         mvc.perform(post("/activities").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get("/").with(user("admin").roles("ADMIN"))).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出登记"))));
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("支出管理"))));
         mvc.perform(get("/").with(user("alice").roles("OWNER"))).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("支出登记")));
-        jdbc.update("INSERT INTO sys_user VALUES (6,'dual',1,TRUE)");
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("支出管理")));
+        jdbc.update("INSERT INTO sys_user(id,username,organization_id,enabled) VALUES (6,'dual',1,TRUE)");
         jdbc.update("INSERT INTO sys_user_role VALUES (6,1), (6,2)");
         jdbc.update("INSERT INTO review_scope VALUES (6,2)");
         mvc.perform(get("/activities").with(user("dual").roles("OWNER", "REVIEWER")))
@@ -200,5 +221,44 @@ class ActivityVisibilityIntegrationTest {
         form.setLocation("Room");
         form.setExpectedPeople(10);
         return form;
+    }
+
+    @Test
+    void memberOnlySeesApprovedActivitiesAndTotalsWithinOwnOrganization() throws Exception {
+        jdbc.execute("CREATE TABLE settlement_application(activity_id BIGINT, status VARCHAR(16), actual_amount DECIMAL(12,2))");
+        jdbc.update("INSERT INTO sys_role VALUES (4,'MEMBER')");
+        jdbc.update("INSERT INTO sys_user(id,username,organization_id,enabled) VALUES (6,'reader',1,TRUE)");
+        jdbc.update("INSERT INTO sys_user_role VALUES (6,4)");
+        jdbc.update("UPDATE activity SET status='ARCHIVED'");
+        jdbc.update("INSERT INTO budget_application(activity_id,status,total_amount) VALUES(1,'APPROVED',123.00),(2,'APPROVED',800.00),(1,'RETURNED',777.00)");
+        jdbc.update("INSERT INTO settlement_application VALUES(1,'APPROVED',99.50),(1,'RETURNED',776.00)");
+        mvc.perform(get("/").with(user("reader").roles("MEMBER")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("活动日历")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Activity B"))));
+        mvc.perform(get("/").param("view","public").with(user("reader").roles("MEMBER")))
+            .andExpect(status().isOk()).andExpect(view().name("member"))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity A")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("99.50")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("123.00")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Activity B"))))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("777.00"))))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("776.00"))));
+        jdbc.update("UPDATE organization SET enabled=FALSE WHERE id=1");
+        assertEquals(List.of(),mapper.memberSummary("reader"));
+    }
+
+    @Test
+    void memberCannotWriteOrReadPrivateRecordsEvenWithCsrf() throws Exception {
+        for (String path : List.of("/admin","/activities","/activities/1/budgets","/reviews/budgets",
+            "/funds","/notifications","/api/reviews/expenses","/api/expenses/1/attachments/1",
+            "/api/expenses/1/submissions/1/attachments/1","/api/reports/funds"))
+            mvc.perform(get(path).with(user("reader").roles("MEMBER"))).andExpect(status().isForbidden());
+        for (String path : List.of("/activities","/activities/1/edit","/api/activities/1/expenses",
+            "/api/expenses/1/submit","/api/expenses/1/review","/api/expenses/1/attachments",
+            "/api/expenses/1/reopen","/api/expenses/1/void","/admin/users"))
+            mvc.perform(post(path).with(user("reader").roles("MEMBER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/expenses/1")
+            .with(user("reader").roles("MEMBER")).with(csrf())).andExpect(status().isForbidden());
     }
 }

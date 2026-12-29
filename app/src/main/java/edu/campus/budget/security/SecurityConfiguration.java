@@ -1,6 +1,7 @@
 package edu.campus.budget.security;
 
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,9 +20,10 @@ public class SecurityConfiguration {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/error", "/css/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/js/**").authenticated()
                         .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
                         .requestMatchers("/funds", "/funds/**", "/api/**").hasAnyRole("OWNER","REVIEWER")
-                        .anyRequest().authenticated())
+                        .anyRequest().hasAnyRole("OWNER","REVIEWER","ADMIN"))
                 .formLogin(form -> form.loginPage("/login").permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 .build();

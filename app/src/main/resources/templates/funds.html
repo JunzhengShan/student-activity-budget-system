@@ -11,13 +11,12 @@
   <script defer src="/funds/funds.js"></script>
 </head>
 <body><div class="app-shell">
-  <aside th:replace="~{fragments/shell :: sidebar}"></aside>
+  <header th:replace="~{fragments/shell :: top}"></header>
   <main class="main funds">
     <header>
       <h1 id="current">经费执行</h1>
-      <div class="row"><a href="/notifications">消息中心</a><button class="icon" id="refresh" title="刷新数据" aria-label="刷新数据"></button></div>
+      <div class="row"><span id="page-action"></span><button class="icon" id="refresh" title="刷新数据" aria-label="刷新数据"></button></div>
     </header>
-    <nav id="nav" aria-label="经费导航"></nav>
     <div class="title" id="title"></div>
     <div id="content" aria-live="polite">正在读取活动…</div>
     <dialog id="modal" aria-labelledby="dialog-title"></dialog>

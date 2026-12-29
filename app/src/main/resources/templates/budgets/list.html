@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>活动预算</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<head><meta charset="UTF-8"><title>活动预算</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main">
 <h1>活动预算</h1>
 <p>活动：<span th:text="${activity.name}"></span></p>
 <p><a class="action action-secondary" th:href="@{/activities/{id}(id=${activity.id})}"><span aria-hidden="true">←</span> 返回活动详情</a></p>

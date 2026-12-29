@@ -1,3 +1,4 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run-funds-demo.ps1"
-pause
+cd /d "%~dp0"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ".\start.ps1"
+if errorlevel 1 pause

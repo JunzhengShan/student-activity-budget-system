@@ -3,6 +3,7 @@ package edu.campus.budget.activity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import java.security.Principal;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,28 +13,46 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.validation.BindingResult;
 import edu.campus.budget.budget.BudgetReviewService;
-import edu.campus.budget.notification.NotificationService;
+import java.math.BigDecimal;
 
 @Controller
 public class ActivityController {
 
     private final ActivityService activityService;
     private final BudgetReviewService budgetReviews;
-    private final NotificationService notifications;
+    private final ActivityMapper mapper;
 
-    public ActivityController(ActivityService activityService, BudgetReviewService budgetReviews, NotificationService notifications) {
+    public ActivityController(ActivityService activityService, BudgetReviewService budgetReviews, ActivityMapper mapper) {
+        this.mapper = mapper;
         this.activityService = activityService;
         this.budgetReviews = budgetReviews;
-        this.notifications = notifications;
     }
 
     @GetMapping("/")
-    public String home(Model model, Principal principal) {
-        model.addAttribute("activityNames", activityService.listNames(principal.getName()));
-        model.addAttribute("username", principal.getName());
-        model.addAttribute("owner", activityService.isOwner(principal.getName()));
-        model.addAttribute("reviewer", budgetReviews.isReviewer(principal.getName()));
-        model.addAttribute("unreadCount", notifications.unreadCount(principal.getName()));
+    public String home(Model model, Principal principal, HttpServletRequest request) {
+        if (request.isUserInRole("MEMBER")) {
+            model.addAttribute("summaries", mapper.memberSummary(principal.getName()));
+            return "member";
+        }
+        if (request.isUserInRole("ADMIN") && !request.isUserInRole("OWNER") && !request.isUserInRole("REVIEWER"))
+            return "forward:/admin";
+        model.addAttribute("tasks", mapper.tasks(principal.getName()).stream()
+            .filter(row -> !"EXECUTING".equals(row.status()) || row.expenseCount()>0)
+            .toList());
+        if (budgetReviews.isReviewer(principal.getName())) {
+            model.addAttribute("activities",activityService.list(principal.getName(),null));
+            return "reviewer";
+        }
+        var ledger=mapper.ledger(principal.getName());
+        BigDecimal budget=BigDecimal.ZERO, spent=BigDecimal.ZERO, pending=BigDecimal.ZERO;
+        for (var item:ledger) {
+            budget=budget.add(item.budget());
+            spent=spent.add(item.spent());
+            pending=pending.add(item.pending());
+        }
+        model.addAttribute("ledger",ledger);
+        model.addAttribute("totals",edu.campus.budget.funds.Execution.calculate(budget,spent,pending));
+        model.addAttribute("activities",activityService.list(principal.getName(),null));
         return "index";
     }
 

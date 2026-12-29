@@ -75,13 +75,13 @@ CREATE TABLE IF NOT EXISTS budget_review (
 CREATE TABLE IF NOT EXISTS expense (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, activity_id BIGINT NOT NULL, approved_budget_id BIGINT NOT NULL,
  category_id BIGINT NOT NULL, amount DECIMAL(12,2) NOT NULL, expense_date DATE NOT NULL,
- purpose VARCHAR(500) NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'VALID', created_by BIGINT NOT NULL,
+ purpose VARCHAR(500) NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'DRAFT', created_by BIGINT NOT NULL,
  version INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  FOREIGN KEY(activity_id) REFERENCES activity(id),
  FOREIGN KEY(approved_budget_id,activity_id) REFERENCES budget_application(id,activity_id),
  FOREIGN KEY(category_id) REFERENCES expense_category(id), FOREIGN KEY(created_by) REFERENCES sys_user(id),
- CHECK(amount > 0), CHECK(status IN ('VALID','VOID'))
+ CHECK(amount > 0), CONSTRAINT chk_expense_state CHECK(status IN ('DRAFT','PENDING','APPROVED','RETURNED','VOID'))
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS expense_attachment (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, expense_id BIGINT NOT NULL, original_name VARCHAR(255) NOT NULL,
@@ -89,6 +89,19 @@ CREATE TABLE IF NOT EXISTS expense_attachment (
  uploaded_by BIGINT NOT NULL, uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY(expense_id) REFERENCES expense(id), FOREIGN KEY(uploaded_by) REFERENCES sys_user(id),
  CHECK(file_size >= 0)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS expense_review (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, expense_id BIGINT NOT NULL, round_no INT NOT NULL,
+ submitted_by BIGINT NOT NULL, submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ expense_snapshot JSON NOT NULL, voucher_snapshot JSON NOT NULL,
+ result VARCHAR(16) NOT NULL DEFAULT 'PENDING', reviewer_id BIGINT, opinion VARCHAR(1000), reviewed_at DATETIME,
+ UNIQUE KEY uq_expense_round(expense_id,round_no),
+ FOREIGN KEY(expense_id) REFERENCES expense(id), FOREIGN KEY(submitted_by) REFERENCES sys_user(id),
+ FOREIGN KEY(reviewer_id) REFERENCES sys_user(id),
+ CHECK (round_no > 0 AND JSON_LENGTH(voucher_snapshot)>0),
+ CHECK ((result='PENDING' AND reviewer_id IS NULL AND reviewed_at IS NULL)
+     OR (result IN ('APPROVED','RETURNED') AND reviewer_id IS NOT NULL AND reviewer_id<>submitted_by AND reviewed_at IS NOT NULL)),
+ CHECK (result<>'RETURNED' OR (opinion IS NOT NULL AND CHAR_LENGTH(TRIM(opinion))>0))
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS settlement_application (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, activity_id BIGINT NOT NULL, version_no INT NOT NULL,

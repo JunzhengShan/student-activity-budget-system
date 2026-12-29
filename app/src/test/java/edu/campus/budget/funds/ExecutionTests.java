@@ -12,7 +12,10 @@ class ExecutionTests {
 
     @Test void warningUsesAmountsBeforeRounding() {
         Execution below = calculate("1000","799.99");
-        assertEquals("80.00",below.executionRate());
+        assertEquals("79.999",below.executionRate());
+        assertEquals("99.999",calculate("1000","999.99").executionRate());
+        assertEquals("100.001",calculate("1000","1000.01").executionRate());
+        assertEquals("100.00",calculate("1000","1000").executionRate());
         assertEquals(NORMAL,below.warningLevel());
         assertEquals(NEAR_LIMIT,calculate("1000","800").warningLevel());
         assertEquals(NEAR_LIMIT,calculate("1000","999.99").warningLevel());

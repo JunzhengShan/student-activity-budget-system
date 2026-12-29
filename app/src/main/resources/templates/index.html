@@ -1,22 +1,45 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>工作台 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
-<body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
-  <div class="dashboard-top">
-    <h1>欢迎回来，<span th:text="${username}"></span></h1>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>经费总览 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><header th:replace="~{fragments/shell :: top}"></header>
+<main class="main board">
+  <div class="heading">
+    <div><h1>活动经费</h1><small th:if="${!ledger.empty}" th:text="${ledger[0].organization}"></small></div>
+    <a class="action" th:if="${!ledger.empty}" th:href="@{/funds(tab='list',action='add')}">＋ 登记支出</a>
+    <a class="action" th:if="${ledger.empty}" th:href="@{/activities/new}">＋ 登记活动</a>
   </div>
-  <div class="dashboard-grid">
-    <a class="dashboard-card" th:if="${showFundsNav}" th:href="@{/activities}"><strong>活动管理</strong></a>
-    <a class="dashboard-card" th:href="@{/notifications}"><strong>消息中心</strong><span>未读 <b th:text="${unreadCount}"></b></span></a>
-    <a class="dashboard-card" th:if="${reviewer}" th:href="@{/reviews/budgets}"><strong>预算审核</strong></a>
-    <a class="dashboard-card" th:if="${showFundsNav}" th:href="@{/funds}"><strong th:text="${reviewer ? '支出核对' : '支出登记'}"></strong></a>
-    <a class="dashboard-card" th:if="${showFundsNav}" th:href="@{/funds(tab='settle')}"><strong th:text="${reviewer ? '结算审核' : '活动结算'}"></strong></a>
-    <a class="dashboard-card" th:if="${showFundsNav}" th:href="@{/funds(tab='chart')}"><strong>统计分析</strong></a>
-    <a class="dashboard-card" th:if="${showAdminNav}" th:href="@{/admin}"><strong>账号与基础数据</strong></a>
+  <div class="summary">
+    <div><small>批准预算</small><strong th:text="${'¥ '+@statusLabels.money(totals.approvedAmount)}"></strong></div>
+    <div><small>已审支出</small><strong th:text="${'¥ '+@statusLabels.money(totals.actualAmount)}"></strong></div>
+    <div><small>待审核</small><strong th:text="${'¥ '+@statusLabels.money(totals.pendingAmount)}"></strong></div>
+    <div><small>预计可用余额</small><strong th:text="${'¥ '+@statusLabels.money(totals.projectedRemaining)}"></strong></div>
   </div>
-  <section th:if="${showFundsNav}" class="card dashboard-list">
-    <h2>可查看的活动</h2>
-    <p th:if="${#lists.isEmpty(activityNames)}">暂无可查看的活动。</p>
-    <ul th:unless="${#lists.isEmpty(activityNames)}"><li th:each="name : ${activityNames}" th:text="${name}"></li></ul>
-    <p><a th:href="@{/activities}">查看活动列表 →</a></p>
-  </section>
-</main></div></body></html>
+  <div class="line"><h2>执行中的活动</h2><small>金额单位　元</small></div>
+  <div class="scroll"><table class="ledger">
+    <thead><tr><th>活动名称</th><th>批准预算</th><th>已审支出</th><th>待审核</th><th>预计可用</th><th>执行率</th><th>操作</th></tr></thead>
+    <tbody><tr th:each="a : ${ledger}" th:with="e=${a.execution()}">
+      <td><a th:href="@{/activities/{id}(id=${a.id})}" th:text="${a.name}"></a></td>
+      <td th:text="${@statusLabels.money(e.approvedAmount)}"></td><td th:text="${@statusLabels.money(e.actualAmount)}"></td><td th:text="${@statusLabels.money(e.pendingAmount)}"></td>
+      <td th:text="${@statusLabels.money(e.projectedRemaining)}"></td>
+      <td th:classappend="${e.warningLevel.name()!='NORMAL' ? 'warn' : ''}" th:text="${e.executionRate==null?'—':e.executionRate+'%'}"></td>
+      <td><a th:href="@{/funds(activityId=${a.id})}">支出明细</a></td>
+    </tr></tbody>
+  </table></div>
+  <p th:if="${ledger.empty}">暂无执行中的活动。</p>
+  <div class="duo agenda">
+    <div><div class="line"><h2>待办与提醒</h2><a th:href="@{/notifications}">消息中心 →</a></div>
+      <a class="entry-link" th:each="task : ${tasks}" th:href="@{/funds(activityId=${task.id})}" th:text="${task.name+' · '+task.expenseCount+' 笔支出待修改或提交'}"></a>
+      <th:block th:each="a : ${ledger}" th:with="e=${a.execution()}">
+        <a class="entry-link warn" th:if="${e.projectedLevel.name()!='NORMAL'}" th:href="@{/funds(tab='monitor',activityId=${a.id})}"
+           th:text="${a.name+' · '+(e.projectedLevel.name()=='OVER_BUDGET'?'预计超支 '+@statusLabels.money(e.projectedOverrun)+' 元':'预计执行率 '+e.projectedRate+'%')}"></a>
+      </th:block>
+      <a class="entry-link" th:each="a : ${activities}" th:if="${a.status=='EXECUTING' and a.endTime!=null and a.endTime.isBefore(#temporals.createNow())}"
+        th:href="@{/funds(tab='settle',activityId=${a.id})}" th:text="${a.name+' · 活动已结束，待结算'}"></a>
+      <a class="entry-link" th:each="a : ${activities}" th:if="${a.status=='BUDGET_PREPARATION'}" th:href="@{/activities/{id}/budgets(id=${a.id})}" th:text="${a.name+' · 预算准备中'}"></a>
+      <p class="empty-fallback">暂无待办事项。</p>
+    </div>
+    <div><div class="line"><h2>活动安排</h2><a th:href="@{/activities}">全部活动 →</a></div>
+      <a class="entry-link" th:each="a : ${activities}" th:if="${a.status!='ARCHIVED'}" th:href="@{/activities/{id}(id=${a.id})}"><time th:text="${a.startTime!=null?#temporals.format(a.startTime,'MM.dd'):'待定'}"></time><span th:text="${a.name}"></span></a>
+      <p class="empty-fallback">暂无活动。</p>
+    </div>
+  </div>
+</main></body></html>

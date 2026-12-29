@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>消息中心</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><aside th:replace="~{fragments/shell :: sidebar}"></aside><main class="main">
+<head><meta charset="UTF-8"><title>消息中心</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div class="app-shell"><header th:replace="~{fragments/shell :: top}"></header><main class="main">
 <h1>消息中心</h1>
 <p><a class="action action-secondary" th:href="@{/}"><span aria-hidden="true">←</span> 返回首页</a></p>
 <p th:if="${#lists.isEmpty(notifications)}">暂无消息。</p>
@@ -11,6 +11,7 @@
 <td>
 <a class="action action-small action-subtle" th:if="${n.activity_id != null}" th:href="@{/activities/{a}(a=${n.activity_id})}">查看关联活动</a>
 <a th:if="${n.activity_id != null and (n.type == 'BUDGET_WARNING' or #strings.startsWith(n.type,'SETTLEMENT_'))}" class="action action-small" th:href="@{/funds(activityId=${n.activity_id},tab=${n.type == 'BUDGET_WARNING' ? 'monitor' : 'settle'})}">查看经费</a>
+<a th:if="${n.activity_id != null and #strings.startsWith(n.type,'EXPENSE_')}" class="action action-small" th:href="@{/funds(activityId=${n.activity_id})}">查看支出</a>
 <form th:unless="${n.is_read}" method="post" th:action="@{/notifications/{id}/read(id=${n.id})}">
 <button class="action-secondary action-small" type="submit">标为已读</button></form>
 </td></tr></tbody></table></main></div></body></html>

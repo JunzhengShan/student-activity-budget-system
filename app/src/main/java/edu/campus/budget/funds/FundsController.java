@@ -80,6 +80,35 @@ class FundsController {
     @PostMapping("/expenses/{id}/void")
     Result cancel(@PathVariable long id,@RequestBody ExpenseService.Cancel form) { return ok(expenses.cancel(id,form)); }
 
+    @GetMapping("/reviews/expenses/queue")
+    Result reviewQueue() { return ok(expenses.queue()); }
+
+    @GetMapping("/reviews/expenses")
+    Result pendingExpenses() { return ok(expenses.pendingActivities()); }
+
+    @PostMapping("/expenses/{id}/submit")
+    Result submitExpense(@PathVariable long id,@RequestBody ExpenseService.Submit form) {
+        return ok(expenses.submit(id,form));
+    }
+
+    @PostMapping("/expenses/{id}/review")
+    Result reviewExpense(@PathVariable long id,@RequestBody ExpenseService.Review form) {
+        return ok(expenses.review(id,form));
+    }
+
+    @PostMapping("/expenses/{id}/reopen")
+    Result reopen(@PathVariable long id,@RequestBody ExpenseService.Cancel form) {
+        return ok(expenses.reopen(id,form));
+    }
+
+    @GetMapping("/expenses/{id}/submissions")
+    Result submissions(@PathVariable long id) { return ok(expenses.submissions(id)); }
+
+    @GetMapping("/expenses/{id}/submissions/{round}/attachments/{file}")
+    ResponseEntity<FileSystemResource> priorVoucher(@PathVariable long id,@PathVariable int round,@PathVariable long file) {
+        return expenses.historical(id,round,file);
+    }
+
     @GetMapping("/expenses/{id}/history")
     Result history(@PathVariable long id) { return ok(expenses.history(id)); }
 

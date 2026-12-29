@@ -105,6 +105,8 @@ class SettlementService {
         state("EXECUTING".equals(a.status()) && a.budgetId()==round.approvedBudgetId(),"活动状态或批准预算已变更");
         check(a.ended(),"活动尚未结束，暂不能提交结算");
         text(round.description(),"结算说明",1000,true);
+        int unfinished = db.unfinished(a.id());
+        check(unfinished==0,"还有 " + unfinished + " 笔支出未通过审核，请先处理草稿、待审核或已退回支出");
         BigDecimal spent = settlementTotal(a.id());
         if (spent.compareTo(a.budget())>0) text(round.overrunReason(),"超支说明",1000,true);
         int missing = db.missing(a.id());

@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>支出审核 - 活动经费管理</title><link rel="stylesheet" th:href="@{/css/app.css}">
+<meta name="csrf" th:content="${_csrf.token}"><meta name="csrf-header" th:content="${_csrf.headerName}">
+<script defer src="/js/reviewer.js"></script></head>
+<body><header th:replace="~{fragments/shell :: top}"></header>
+<main class="main board">
+ <div class="heading"><div><h1>支出审核</h1><small id="quantity">正在读取…</small></div><a th:href="@{/funds}">查看全部支出 →</a></div>
+ <p id="feedback" role="status" hidden></p>
+ <div id="queue" class="split" hidden>
+   <div><div class="line"><h2>待审明细</h2></div>
+     <div class="scroll"><table><thead><tr><th>提交日期</th><th>用途及活动</th><th>金额（元）</th><th>操作</th></tr></thead><tbody id="pending"></tbody></table></div>
+   </div>
+   <div class="sheet" id="check">
+     <div class="line"><h2 id="purpose"></h2><small id="org"></small></div>
+     <p class="big" id="amount"></p>
+     <dl><dt>所属活动</dt><dd id="activity"></dd><dt>类别及日期</dt><dd id="category"></dd><dt>提交人</dt><dd id="submitter"></dd></dl>
+     <div id="attachments"></div>
+     <form id="decision">
+       <label>审核意见<textarea name="opinion" placeholder="退回时请说明原因" maxlength="1000"></textarea></label>
+       <div class="actions"><button value="APPROVED">审核通过</button><button value="RETURNED" class="action-secondary">退回修改</button></div>
+     </form>
+   </div>
+ </div>
+ <div class="duo agenda">
+   <div><div class="line"><h2>授权活动</h2><a th:href="@{/activities}">全部活动 →</a></div>
+     <a class="entry-link" th:each="a : ${activities}" th:href="@{/activities/{id}(id=${a.id})}"><span th:text="${a.name+' · '+a.organizationName}"></span><small th:text="${@statusLabels.label(a.status)}"></small></a>
+     <p class="empty-fallback">暂无授权活动。</p>
+   </div>
+   <div><div class="line"><h2>其他待办</h2><a th:href="@{/notifications}">消息中心 →</a></div>
+     <th:block th:each="task : ${tasks}">
+       <a class="entry-link" th:if="${task.status=='BUDGET_PENDING'}" th:href="@{/reviews/budgets}" th:text="${task.name+' · 预算待审'}"></a>
+       <a class="entry-link" th:if="${task.status=='SETTLEMENT_PENDING'}" th:href="@{/funds(activityId=${task.id},tab='settle')}" th:text="${task.name+' · 结算待审'}"></a>
+     </th:block>
+     <p class="empty-fallback">暂无其他待办。</p>
+   </div>
+ </div>
+</main></body></html>

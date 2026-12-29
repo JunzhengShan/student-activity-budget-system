@@ -81,7 +81,7 @@ class FundsService {
     }
 
     Execution execution(Activity a) {
-        return Execution.calculate(a.budget(), db.spent(a.id()));
+        return Execution.calculate(a.budget(), db.spent(a.id()), db.pendingAmount(a.id()));
     }
 
     void notifyReviewers(Activity a, String type, String content, String key) {
@@ -92,6 +92,19 @@ class FundsService {
     }
 
     void warn(Activity a, Execution before, Execution after, long event) {
+        if (after.projectedLevel().compareTo(before.projectedLevel())>0
+                && after.projectedLevel().compareTo(after.warningLevel())>0) {
+            String prediction = switch (after.projectedLevel()) {
+                case OVER_BUDGET -> "预计超支 " + after.projectedOverrun() + " 元";
+                case LIMIT_REACHED -> "预计用完预算";
+                default -> "预计执行率 " + after.projectedRate() + "%，接近预算上限";
+            };
+            String content = a.name()+"含待审支出 "+after.pendingAmount()+" 元，"+prediction+"。";
+            String key = "FORECAST:"+event;
+            db.notifyUser(a.ownerId(),a.id(),"BUDGET_WARNING",content,key);
+            if (after.projectedLevel()==Execution.Level.OVER_BUDGET)
+                notifyReviewers(a,"BUDGET_WARNING",content,key);
+        }
         if (after.warningLevel().compareTo(before.warningLevel()) <= 0) return;
         String message = a.name() + switch (after.warningLevel()) {
             case NEAR_LIMIT -> "接近预算上限，当前执行率 " + after.executionRate() + "%。";
@@ -109,7 +122,7 @@ class FundsService {
                     String startDate, String endDate, boolean ended) {}
     Map<String,Object> workspace() {
         Actor user = actor();
-        return Map.of("actor", user, "categories", db.categories(), 
+        return Map.of("actor", user, "categories", db.categories(),
             "activities", db.activities(user).stream().map(a -> new Overview(a.id(),a.name(),a.organizationId(),
             a.organization(),a.status(),a.startDate(),a.endDate(),a.ended())).toList());
     }
